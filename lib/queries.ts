@@ -1,15 +1,18 @@
 import type { DateRange } from "./dates";
+import { ledgerBucketFromLabels } from "./payment-bucket";
 import { supabase } from "./supabase";
 import type { CategoryRow } from "./types";
 import type {
   AdminCategory,
   AdminProduct,
+  CashBankLedger,
   DayTransactionRow,
   ExpenseCategoryRow,
   ExpenseListRow,
   IncomeListRow,
   PeriodTotals,
   ProductRow,
+  SalesByPayment,
   ShopSettings,
   TodayRow,
   UserProfile,
@@ -97,6 +100,102 @@ export async function loadPaymentMethods() {
     .order("name");
   if (error) throw error;
   return data ?? [];
+}
+
+export async function getSalesByPayment(
+  range: DateRange
+): Promise<SalesByPayment> {
+  const { data, error } = await supabase
+    .from("sales")
+    .select("total_amount, payment_method:payment_methods(name)")
+    .gte("sale_date", range.from)
+    .lte("sale_date", range.to);
+
+  if (error) throw error;
+
+  let cashTotal = 0;
+  let upiTotal = 0;
+
+  for (const row of data ?? []) {
+    const amount = Number(row.total_amount);
+    const bucket = ledgerBucketFromLabels(null, pickName(row.payment_method));
+    if (bucket === "cash") cashTotal += amount;
+    else if (bucket === "bank") upiTotal += amount;
+  }
+
+  const total = cashTotal + upiTotal;
+  return { cashTotal, upiTotal, total };
+}
+
+/** Selected-day cash/bank totals from existing sales, income, and expenses only. */
+export async function getCashBankLedger(
+  dayRange: DateRange
+): Promise<CashBankLedger> {
+  const entrySelect =
+    "amount, payment_method:payment_methods(name), category:categories(name)";
+
+  const [salesRes, incomeRes, expensesRes] = await Promise.all([
+    supabase
+      .from("sales")
+      .select("total_amount, payment_method:payment_methods(name)")
+      .gte("sale_date", dayRange.from)
+      .lte("sale_date", dayRange.to),
+    supabase
+      .from("income_entries")
+      .select(entrySelect)
+      .gte("income_date", dayRange.from)
+      .lte("income_date", dayRange.to),
+    supabase
+      .from("expenses")
+      .select(entrySelect)
+      .gte("expense_date", dayRange.from)
+      .lte("expense_date", dayRange.to),
+  ]);
+
+  if (salesRes.error) throw salesRes.error;
+  if (incomeRes.error) throw incomeRes.error;
+  if (expensesRes.error) throw expensesRes.error;
+
+  let dayCashIn = 0;
+  let dayBankIn = 0;
+  let dayCashOut = 0;
+  let dayBankOut = 0;
+
+  for (const row of salesRes.data ?? []) {
+    const amount = Number(row.total_amount ?? 0);
+    const bucket = ledgerBucketFromLabels(null, pickName(row.payment_method));
+    if (bucket === "cash") dayCashIn += amount;
+    else if (bucket === "bank") dayBankIn += amount;
+  }
+
+  for (const row of incomeRes.data ?? []) {
+    const amount = Number(row.amount ?? 0);
+    const bucket = ledgerBucketFromLabels(
+      pickName(row.category),
+      pickName(row.payment_method)
+    );
+    if (bucket === "cash") dayCashIn += amount;
+    else if (bucket === "bank") dayBankIn += amount;
+  }
+
+  for (const row of expensesRes.data ?? []) {
+    const amount = Number(row.amount ?? 0);
+    const bucket = ledgerBucketFromLabels(
+      pickName(row.category),
+      pickName(row.payment_method)
+    );
+    if (bucket === "cash") dayCashOut += amount;
+    else if (bucket === "bank") dayBankOut += amount;
+  }
+
+  return {
+    cashBalance: dayCashIn - dayCashOut,
+    bankBalance: dayBankIn - dayBankOut,
+    dayCashIn,
+    dayCashOut,
+    dayBankIn,
+    dayBankOut,
+  };
 }
 
 export async function getPeriodTotals(range: DateRange): Promise<PeriodTotals> {

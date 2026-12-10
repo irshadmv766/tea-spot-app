@@ -65,6 +65,23 @@ export type PeriodTotals = {
   netTotal: number;
 };
 
+export type SalesByPayment = {
+  cashTotal: number;
+  upiTotal: number;
+  total: number;
+};
+
+export type CashBankLedger = {
+  /** Net cash for the selected day (cash in − cash out). */
+  cashBalance: number;
+  /** Net bank/UPI for the selected day. */
+  bankBalance: number;
+  dayCashIn: number;
+  dayCashOut: number;
+  dayBankIn: number;
+  dayBankOut: number;
+};
+
 export type ExpenseCategoryRow = { name: string; total: number };
 
 export type IncomeListRow = {

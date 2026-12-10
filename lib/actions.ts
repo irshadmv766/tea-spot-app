@@ -53,6 +53,9 @@ export async function createManualEntry(
   };
 
   if (kind === "expense") {
+    if (!input.paymentMethodId) {
+      throw new Error("Select how you paid for this expense.");
+    }
     const { error } = await supabase.from("expenses").insert({
       ...base,
       expense_date: at,
@@ -145,6 +148,9 @@ export async function updateManualEntry(
   };
 
   if (kind === "expense") {
+    if (!input.paymentMethodId) {
+      throw new Error("Select how you paid for this expense.");
+    }
     const { error } = await supabase
       .from("expenses")
       .update({ ...base, expense_date: input.entryDate })
@@ -412,8 +418,7 @@ export async function saveShopSettings(input: {
       currency: input.currency.trim(),
       timezone: input.timezone.trim(),
       initial_investment: rawInvestment,
-      shop_phase:
-        input.shop_phase === "open" ? "open" : "pre_opening",
+      shop_phase: input.shop_phase === "open" ? "open" : "pre_opening",
     })
     .eq("id", SHOP_SETTINGS_ID);
 

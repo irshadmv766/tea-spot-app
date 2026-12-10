@@ -1,18 +1,21 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useState, type ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { useSafeLayout } from "../lib/safe-layout";
 import { supabase } from "../lib/supabase";
-import { colors, radius } from "../lib/theme";
+import { colors } from "../lib/theme";
 import type { EntryKind } from "../lib/types";
+import {
+  FloatingTabBar,
+  type TabBarKey,
+} from "./FloatingTabBar";
 import { EntryScreen } from "./screens/EntryScreen";
 import { ReportScreen } from "./screens/ReportScreen";
 import { SaleScreen } from "./screens/SaleScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { TodayScreen } from "./screens/TodayScreen";
 
-type Tab = "today" | "sale" | "add" | "report" | "settings";
+type Tab = TabBarKey | "sale" | "settings";
 
 type Props = {
   userId: string;
@@ -20,19 +23,13 @@ type Props = {
   onSignOut: () => void;
 };
 
-const TABS: {
-  key: Tab;
-  label: string;
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
-}[] = [
-  { key: "today", label: "Today", icon: "home-outline" },
-  { key: "sale", label: "Sale", icon: "cart-outline" },
-  { key: "add", label: "Add", icon: "plus-circle-outline" },
-  { key: "report", label: "Reports", icon: "chart-bar" },
-];
+function tabBarActive(tab: Tab): TabBarKey | null {
+  if (tab === "today" || tab === "add" || tab === "report") return tab;
+  return null;
+}
 
 export function MainApp({ userId, userEmail, onSignOut }: Props) {
-  const { tabBarPaddingBottom } = useSafeLayout();
+  const { bottom: bottomInset } = useSafeLayout();
   const [tab, setTab] = useState<Tab>("today");
   const [refreshKey, setRefreshKey] = useState(0);
   const [addKind, setAddKind] = useState<EntryKind>("income");
@@ -68,6 +65,14 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
     onSignOut();
   }
 
+  function onTabPress(key: TabBarKey) {
+    if (key === "add") {
+      setAddKind("income");
+      clearEditEntry();
+    }
+    setTab(key);
+  }
+
   return (
     <View style={styles.root}>
       <View style={styles.body}>
@@ -75,15 +80,7 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
           <TodayScreen
             userId={userId}
             refreshKey={refreshKey}
-            onOpenSale={() => {
-              clearEditSale();
-              setTab("sale");
-            }}
             onEditSale={openEditSale}
-            onOpenExpense={() => {
-              setAddKind("expense");
-              setTab("add");
-            }}
             onOpenReports={() => setTab("report")}
             onOpenSettings={() => setTab("settings")}
             onEditEntry={openEditEntry}
@@ -135,45 +132,11 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
       </View>
 
       {tab !== "settings" ? (
-      <View style={[styles.tabBar, { paddingBottom: tabBarPaddingBottom }]}>
-        {TABS.map((item) => {
-          const active = tab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              style={styles.tabItem}
-              onPress={() => {
-                if (item.key === "add") {
-                  setAddKind("income");
-                  clearEditEntry();
-                }
-                if (item.key === "sale") {
-                  clearEditSale();
-                }
-                setTab(item.key);
-              }}
-            >
-              <View
-                style={[
-                  styles.tabIconWrap,
-                  active && styles.tabIconWrapActive,
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={item.icon}
-                  size={22}
-                  color={active ? colors.primary : colors.textSecondary}
-                />
-              </View>
-              <Text
-                style={[styles.tabLabel, active && styles.tabLabelActive]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+        <FloatingTabBar
+          active={tabBarActive(tab)}
+          bottomInset={bottomInset}
+          onPress={onTabPress}
+        />
       ) : null}
     </View>
   );
@@ -182,23 +145,4 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
-  tabBar: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
-    backgroundColor: colors.card,
-    paddingTop: 8,
-    paddingHorizontal: 8,
-  },
-  tabItem: { flex: 1, alignItems: "center", gap: 4 },
-  tabIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tabIconWrapActive: { backgroundColor: colors.tabActiveBg },
-  tabLabel: { fontSize: 12, fontWeight: "600", color: colors.textSecondary },
-  tabLabelActive: { color: colors.primary },
 });

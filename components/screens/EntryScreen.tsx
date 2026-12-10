@@ -23,6 +23,7 @@ import {
   loadEntryCatalog,
   updateManualEntry,
 } from "../../lib/actions";
+import { pickDefaultCashPaymentId } from "../../lib/payment-bucket";
 import { useSafeLayout } from "../../lib/safe-layout";
 import { colors, shared } from "../../lib/theme";
 import type {
@@ -85,7 +86,11 @@ export function EntryScreen({
       setPayments(data.payments);
       if (!isEdit) {
         setCategoryId("");
-        setPaymentId(data.payments[0]?.id ?? "");
+        setPaymentId(
+          kind === "expense"
+            ? pickDefaultCashPaymentId(data.payments)
+            : data.payments[0]?.id ?? ""
+        );
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not load options.";
@@ -117,7 +122,14 @@ export function EntryScreen({
         setTitle(record.title);
         setAmount(String(record.amount));
         setCategoryId(record.category_id ?? "");
-        setPaymentId(record.payment_method_id ?? "");
+        setPaymentId(
+          record.payment_method_id ??
+            (kind === "expense"
+              ? pickDefaultCashPaymentId(
+                  (await loadEntryCatalog(kind)).payments
+                )
+              : "")
+        );
         setNote(record.description ?? "");
         setEntryDate(record.entry_date);
       } catch (e) {
@@ -142,7 +154,11 @@ export function EntryScreen({
     setAmount("");
     setNote("");
     setCategoryId("");
-    if (payments[0]) setPaymentId(payments[0].id);
+    setPaymentId(
+      kind === "expense"
+        ? pickDefaultCashPaymentId(payments)
+        : payments[0]?.id ?? ""
+    );
   }
 
   async function save() {
@@ -153,6 +169,10 @@ export function EntryScreen({
     }
     if (!Number.isFinite(parsed) || parsed <= 0) {
       feedback.error("Amount required", "Enter a valid amount.");
+      return;
+    }
+    if (kind === "expense" && !paymentId) {
+      feedback.error("Payment required", "Select Cash, UPI, or Bank transfer.");
       return;
     }
 
@@ -284,12 +304,16 @@ export function EntryScreen({
             placeholder="— None —"
           />
 
-          <Text style={styles.label}>Payment</Text>
+          <Text style={styles.label}>
+            Payment{kind === "expense" ? " (required)" : ""}
+          </Text>
           <SearchableSelect
             value={paymentId}
             onValueChange={setPaymentId}
             options={paymentOptions}
-            placeholder="Select payment"
+            placeholder={
+              kind === "expense" ? "Cash, UPI, or Bank transfer" : "Select payment"
+            }
           />
 
           <Text style={styles.label}>Note (optional)</Text>

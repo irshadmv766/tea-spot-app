@@ -58,7 +58,8 @@
             "backgroundColor": "#17100B"
           }
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

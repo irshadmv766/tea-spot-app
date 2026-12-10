@@ -1,4 +1,5 @@
 import { StatusBar } from "expo-status-bar";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import type { Session } from "@supabase/supabase-js";
@@ -68,20 +69,22 @@ export default function App() {
   const snackbarOffset = session?.user ? TAB_BAR_BASE_HEIGHT : 24;
 
   return (
-    <SafeAreaProvider>
-      <FeedbackProvider snackbarBottomOffset={snackbarOffset}>
-        <StatusBar style="dark" />
-        {session?.user ? (
-          <MainApp
-            userId={session.user.id}
-            userEmail={session.user.email ?? ""}
-            onSignOut={() => setSession(null)}
-          />
-        ) : (
-          <LoginScreen />
-        )}
-      </FeedbackProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <FeedbackProvider snackbarBottomOffset={snackbarOffset}>
+          <StatusBar style="dark" />
+          {session?.user ? (
+            <MainApp
+              userId={session.user.id}
+              userEmail={session.user.email ?? ""}
+              onSignOut={() => setSession(null)}
+            />
+          ) : (
+            <LoginScreen />
+          )}
+        </FeedbackProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

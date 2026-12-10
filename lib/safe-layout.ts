@@ -1,12 +1,17 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-/** Floating pill tab bar height (excluding outer margins). */
-export const FLOATING_TAB_BAR_HEIGHT = 64;
+/** Raised center FAB overhang (option A tab bar). */
+export const TAB_FAB_OVERHANG = 34;
+
+/** Floating tab bar body height (excluding FAB overhang and outer margins). */
+export const FLOATING_TAB_BAR_HEIGHT = 68;
 export const FLOATING_TAB_BAR_MARGIN = 16;
 
 /** Space reserved above the bottom edge for the floating tab bar (excludes safe inset). */
 export const FLOATING_TAB_CHROME_HEIGHT =
-  FLOATING_TAB_BAR_HEIGHT + FLOATING_TAB_BAR_MARGIN * 2;
+  TAB_FAB_OVERHANG +
+  FLOATING_TAB_BAR_HEIGHT +
+  FLOATING_TAB_BAR_MARGIN * 2;
 
 /** @deprecated Use FLOATING_TAB_CHROME_HEIGHT — kept for snackbar offset call sites. */
 export const TAB_BAR_BASE_HEIGHT = FLOATING_TAB_CHROME_HEIGHT;

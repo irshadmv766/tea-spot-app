@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Modal, StyleSheet, View } from "react-native";
 
+import { dateToShopYmd, getRangeForDayOffset } from "../lib/dates";
 import { useSafeLayout } from "../lib/safe-layout";
 import { supabase } from "../lib/supabase";
 import { colors } from "../lib/theme";
@@ -17,6 +18,11 @@ import { TodayScreen } from "./screens/TodayScreen";
 
 type Tab = TabBarKey | "sale" | "settings";
 
+type EntryModalState = {
+  kind: EntryKind;
+  editId: string | null;
+};
+
 type Props = {
   userId: string;
   userEmail: string;
@@ -24,7 +30,7 @@ type Props = {
 };
 
 function tabBarActive(tab: Tab): TabBarKey | null {
-  if (tab === "today" || tab === "add" || tab === "report") return tab;
+  if (tab === "today" || tab === "report") return tab;
   return null;
 }
 
@@ -32,12 +38,17 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
   const { bottom: bottomInset } = useSafeLayout();
   const [tab, setTab] = useState<Tab>("today");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [addKind, setAddKind] = useState<EntryKind>("income");
-  const [editEntryId, setEditEntryId] = useState<string | null>(null);
+  const [dashboardDayOffset, setDashboardDayOffset] = useState(0);
+  const [entryModal, setEntryModal] = useState<EntryModalState | null>(null);
   const [editSaleId, setEditSaleId] = useState<string | null>(null);
 
+  const defaultEntryDateYmd = useMemo(() => {
+    const range = getRangeForDayOffset(dashboardDayOffset);
+    return dateToShopYmd(new Date(range.from));
+  }, [dashboardDayOffset]);
+
   function openEditSale(id: string) {
-    clearEditEntry();
+    closeEntryModal();
     setEditSaleId(id);
     setTab("sale");
   }
@@ -46,14 +57,12 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
     setEditSaleId(null);
   }
 
-  function openEditEntry(kind: EntryKind, id: string) {
-    setAddKind(kind);
-    setEditEntryId(id);
-    setTab("add");
+  function openEntry(kind: EntryKind = "income", editId: string | null = null) {
+    setEntryModal({ kind, editId });
   }
 
-  function clearEditEntry() {
-    setEditEntryId(null);
+  function closeEntryModal() {
+    setEntryModal(null);
   }
 
   function bumpRefresh() {
@@ -67,11 +76,15 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
 
   function onTabPress(key: TabBarKey) {
     if (key === "add") {
-      setAddKind("income");
-      clearEditEntry();
+      openEntry("income");
+      return;
     }
+    closeEntryModal();
     setTab(key);
   }
+
+  const hideTabBar =
+    tab === "settings" || tab === "sale" || entryModal !== null;
 
   return (
     <View style={styles.root}>
@@ -80,10 +93,13 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
           <TodayScreen
             userId={userId}
             refreshKey={refreshKey}
+            dayOffset={dashboardDayOffset}
+            onDayOffsetChange={setDashboardDayOffset}
+            onAddEntry={openEntry}
             onEditSale={openEditSale}
             onOpenReports={() => setTab("report")}
             onOpenSettings={() => setTab("settings")}
-            onEditEntry={openEditEntry}
+            onEditEntry={(kind, id) => openEntry(kind, id)}
             onDataChanged={bumpRefresh}
           />
         ) : tab === "settings" ? (
@@ -110,34 +126,48 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
               setTab("today");
             }}
           />
-        ) : tab === "add" ? (
-          <EntryScreen
-            key={editEntryId ? `${addKind}-${editEntryId}` : addKind}
-            userId={userId}
-            initialKind={addKind}
-            editId={editEntryId}
-            onSaved={() => {
-              clearEditEntry();
-              bumpRefresh();
-              setTab("today");
-            }}
-            onBack={() => {
-              clearEditEntry();
-              setTab("today");
-            }}
-          />
         ) : (
-          <ReportScreen refreshKey={refreshKey} onBack={() => setTab("today")} />
+          <ReportScreen
+            refreshKey={refreshKey}
+            onAddEntry={() => openEntry("income")}
+          />
         )}
       </View>
 
-      {tab !== "settings" ? (
+      {!hideTabBar ? (
         <FloatingTabBar
           active={tabBarActive(tab)}
           bottomInset={bottomInset}
           onPress={onTabPress}
         />
       ) : null}
+
+      <Modal
+        visible={entryModal !== null}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={closeEntryModal}
+      >
+        {entryModal ? (
+          <EntryScreen
+            key={
+              entryModal.editId
+                ? `${entryModal.kind}-${entryModal.editId}`
+                : entryModal.kind
+            }
+            userId={userId}
+            initialKind={entryModal.kind}
+            editId={entryModal.editId}
+            dashboardDayOffset={dashboardDayOffset}
+            defaultDateYmd={defaultEntryDateYmd}
+            onSaved={() => {
+              closeEntryModal();
+              bumpRefresh();
+            }}
+            onClose={closeEntryModal}
+          />
+        ) : null}
+      </Modal>
     </View>
   );
 }

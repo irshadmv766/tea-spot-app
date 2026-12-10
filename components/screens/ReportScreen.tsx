@@ -1,15 +1,32 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import { defaultCustomRangeYmd } from "../../lib/dates";
+import type { ReportPreset } from "../../lib/dates";
+import {
+  aggregateIncomeByCategory,
+  paymentMixForPeriod,
+  periodHasEntries,
+} from "../../lib/report-aggregates";
+import { shareReportPdf } from "../../lib/report-pdf";
+import {
+  canAdvanceReportPeriod,
+  comparisonCaption,
+  navigatorLabel,
+  previousEqualRange,
+  resolveReportRange,
+  shiftReportPeriod,
+  type ReportPeriodNav,
+} from "../../lib/report-period";
 import {
   getExpenseByCategory,
   getExpenseList,
@@ -21,63 +38,135 @@ import type {
   IncomeListRow,
   PeriodTotals,
 } from "../../lib/types";
-import {
-  defaultCustomRangeYmd,
-  formatDayLocal,
-  formatTimeLocal,
-  getReportRange,
-  shopTodayYmd,
-  type ReportPreset,
-} from "../../lib/dates";
-import { formatMoney } from "../../lib/format";
 import { useSafeLayout } from "../../lib/safe-layout";
-import { colors, shared } from "../../lib/theme";
-import { DateField } from "../ui/DateField";
-import { ScreenHeader } from "../ui/ScreenHeader";
+import { colors } from "../../lib/theme";
+import { useFeedback } from "../feedback/FeedbackProvider";
+import { DateSwitcher } from "../animations/DateSwitcher";
+import {
+  markReportsEntrancePlayed,
+  shouldPlayReportsEntrance,
+} from "../animations/reportsEntrance";
+import { StaggerIn } from "../animations/StaggerIn";
+import { CategoryBreakdownCard } from "../reports/CategoryBreakdownCard";
+import { FilteredTransactionsSheet } from "../reports/FilteredTransactionsSheet";
+import { PaymentMethodsCard } from "../reports/PaymentMethodsCard";
+import { ReportCustomRangeSheet } from "../reports/ReportCustomRangeSheet";
+import { ReportSummaryCard } from "../reports/ReportSummaryCard";
+import { ReportsEmptyState } from "../reports/ReportsEmptyState";
+import { ReportsSkeleton } from "../reports/ReportsSkeleton";
+import type { CategorySide } from "../reports/ReportSegmentedToggle";
 
 type Props = {
   refreshKey: number;
-  onBack?: () => void;
+  onAddEntry?: () => void;
 };
 
-type ListTab = "summary" | "income" | "expense";
+const SCREEN_BG = "#F6F7F8";
+const CHIP_GREEN = "#3B6D11";
 
-export function ReportScreen({ refreshKey, onBack }: Props) {
-  const { scrollBottom } = useSafeLayout();
-  const [preset, setPreset] = useState<ReportPreset>("today");
+export function ReportScreen({ refreshKey, onAddEntry }: Props) {
+  const feedback = useFeedback();
+  const { top, scrollBottom } = useSafeLayout();
   const defaultCustom = useMemo(() => defaultCustomRangeYmd(), []);
+
+  const [preset, setPreset] = useState<ReportPreset>("week");
+  const [periodOffset, setPeriodOffset] = useState(0);
   const [customFromYmd, setCustomFromYmd] = useState(defaultCustom.fromYmd);
   const [customToYmd, setCustomToYmd] = useState(defaultCustom.toYmd);
-  const [listTab, setListTab] = useState<ListTab>("summary");
+  const [customSheetOpen, setCustomSheetOpen] = useState(false);
+
   const [totals, setTotals] = useState<PeriodTotals | null>(null);
-  const [breakdown, setBreakdown] = useState<{ name: string; total: number }[]>(
-    []
-  );
+  const [prevTotals, setPrevTotals] = useState<PeriodTotals | null>(null);
+  const [expenseBreakdown, setExpenseBreakdown] = useState<
+    { name: string; total: number }[]
+  >([]);
   const [income, setIncome] = useState<IncomeListRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseListRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [totalInExpanded, setTotalInExpanded] = useState(false);
+  const [dateDirection, setDateDirection] = useState<
+    "forward" | "back" | "none"
+  >("none");
+  const [sharing, setSharing] = useState(false);
+  const [filterSheet, setFilterSheet] = useState<{
+    side: CategorySide;
+    name: string;
+  } | null>(null);
 
-  const range = useMemo(
-    () => getReportRange(preset, customFromYmd, customToYmd),
-    [preset, customFromYmd, customToYmd]
+  const [playEntrance] = useState(() => shouldPlayReportsEntrance());
+
+  const periodNav: ReportPeriodNav = useMemo(
+    () => ({
+      preset,
+      periodOffset,
+      customFromYmd,
+      customToYmd,
+    }),
+    [preset, periodOffset, customFromYmd, customToYmd]
   );
 
+  const range = useMemo(() => resolveReportRange(periodNav), [periodNav]);
+  const rangeNavLabel = useMemo(
+    () => navigatorLabel(periodNav),
+    [periodNav]
+  );
+  const canGoNext = canAdvanceReportPeriod(periodNav);
+
+  const incomeBreakdown = useMemo(
+    () => aggregateIncomeByCategory(income),
+    [income]
+  );
+  const paymentMix = useMemo(
+    () => paymentMixForPeriod(income, expenses),
+    [income, expenses]
+  );
+
+  const hasEntries = periodHasEntries(totals);
+  const animateKey = `${range.from}-${range.to}`;
+
+  const comparisonPercent = useMemo(() => {
+    if (!totals || !prevTotals) return null;
+    const prevHas =
+      prevTotals.salesCount +
+        prevTotals.incomeCount +
+        prevTotals.expensesCount >
+      0;
+    if (!prevHas) return null;
+    const prevNet = prevTotals.netTotal;
+    if (prevNet === 0) {
+      return totals.netTotal === 0 ? 0 : totals.netTotal > 0 ? 100 : -100;
+    }
+    return Math.round(
+      ((totals.netTotal - prevNet) / Math.abs(prevNet)) * 100
+    );
+  }, [totals, prevTotals]);
+
   const load = useCallback(async () => {
-    const [t, b, inc, exp] = await Promise.all([
+    const prevRange = previousEqualRange(range);
+    const [t, prev, b, inc, exp] = await Promise.all([
       getPeriodTotals(range),
+      getPeriodTotals(prevRange),
       getExpenseByCategory(range),
       getIncomeList(range),
       getExpenseList(range),
     ]);
     setTotals(t);
-    setBreakdown(b);
+    setPrevTotals(prev);
+    setExpenseBreakdown(b);
     setIncome(inc);
     setExpenses(exp);
   }, [range]);
 
   useEffect(() => {
+    if (!playEntrance) return;
+    const t = setTimeout(() => markReportsEntrancePlayed(), 1600);
+    return () => clearTimeout(t);
+  }, [playEntrance]);
+
+  useEffect(() => {
     setLoading(true);
+    setTotalInExpanded(false);
     load()
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -92,284 +181,311 @@ export function ReportScreen({ refreshKey, onBack }: Props) {
     }
   };
 
-  const rangeLabel = range.label;
-  const todayYmd = shopTodayYmd();
+  const shiftPeriod = useCallback(
+    (delta: number) => {
+      if (delta < 0 && !canGoNext) return;
+      setDateDirection(delta > 0 ? "back" : "forward");
+      const next = shiftReportPeriod(periodNav, delta);
+      setPreset(next.preset);
+      setPeriodOffset(next.periodOffset);
+      setCustomFromYmd(next.customFromYmd);
+      setCustomToYmd(next.customToYmd);
+    },
+    [canGoNext, periodNav]
+  );
 
-  function onCustomFromChange(ymd: string) {
-    setCustomFromYmd(ymd);
-    if (ymd > customToYmd) setCustomToYmd(ymd);
+  const panGesture = Gesture.Pan()
+    .activeOffsetX([-28, 28])
+    .failOffsetY([-18, 18])
+    .onEnd((e) => {
+      if (e.translationX < -48) shiftPeriod(-1);
+      else if (e.translationX > 48) shiftPeriod(1);
+    });
+
+  function selectPreset(next: ReportPreset) {
+    setPreset(next);
+    setPeriodOffset(0);
+    setDateDirection("none");
+    if (next === "custom") {
+      setCustomSheetOpen(true);
+    }
   }
 
-  function onCustomToChange(ymd: string) {
-    setCustomToYmd(ymd);
-    if (ymd < customFromYmd) setCustomFromYmd(ymd);
+  function filteredIncome(name: string): IncomeListRow[] {
+    if (name === "Product sales") {
+      return income.filter((row) => row.kind === "sale");
+    }
+    return income.filter(
+      (row) =>
+        row.kind === "manual" &&
+        (row.categoryName?.trim() || "Uncategorized") === name
+    );
   }
+
+  function filteredExpense(name: string): ExpenseListRow[] {
+    return expenses.filter(
+      (row) => (row.categoryName?.trim() || "Uncategorized") === name
+    );
+  }
+
+  async function onSharePdf() {
+    if (!totals || sharing) return;
+    setSharing(true);
+    try {
+      await shareReportPdf({
+        range,
+        totals,
+        expenseCategories: expenseBreakdown,
+        incomeCategories: incomeBreakdown,
+      });
+    } catch (e) {
+      feedback.error(
+        "Couldn't share",
+        e instanceof Error ? e.message : "Export failed."
+      );
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  const filterTitle =
+    filterSheet != null
+      ? `${filterSheet.name} · ${rangeNavLabel}`
+      : "";
 
   return (
-    <View style={shared.screen}>
-      <ScreenHeader title="Reports" onBack={onBack} />
-
-      <View style={styles.presetRow}>
-        {(
-          [
-            ["today", "Today"],
-            ["week", "7 days"],
-            ["month", "Month"],
-            ["custom", "Custom"],
-          ] as const
-        ).map(([key, label]) => (
-          <Pressable
-            key={key}
-            style={[styles.presetChip, preset === key && styles.presetActive]}
-            onPress={() => setPreset(key)}
-          >
-            <Text
-              style={[
-                styles.presetText,
-                preset === key && styles.presetTextActive,
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
+    <View style={[styles.screen, { paddingTop: top + 8 }]}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Reports</Text>
+        <Pressable
+          style={styles.shareBtn}
+          onPress={onSharePdf}
+          disabled={!totals || sharing}
+          hitSlop={8}
+        >
+          <MaterialCommunityIcons
+            name="share-variant-outline"
+            size={18}
+            color={CHIP_GREEN}
+          />
+          <Text style={styles.shareText}>
+            {sharing ? "Preparing…" : "Share PDF"}
+          </Text>
+        </Pressable>
       </View>
 
-      {preset === "custom" ? (
-        <View style={styles.customRange}>
-          <DateField
-            label="From"
-            valueYmd={customFromYmd}
-            onChangeYmd={onCustomFromChange}
-            maximumDate={customToYmd}
-          />
-          <Text style={styles.rangeDash}>–</Text>
-          <DateField
-            label="To"
-            valueYmd={customToYmd}
-            onChangeYmd={onCustomToChange}
-            minimumDate={customFromYmd}
-            maximumDate={todayYmd}
+      <View style={styles.periodBlock}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          style={styles.chipScroll}
+        >
+          {(
+            [
+              ["today", "Today"],
+              ["week", "7 days"],
+              ["month", "Month"],
+            ] as const
+          ).map(([key, label]) => {
+            const selected = preset === key;
+            return (
+              <Pressable
+                key={key}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => selectPreset(key)}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    selected && styles.chipTextSelected,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            style={[
+              styles.chip,
+              styles.chipIcon,
+              preset === "custom" && styles.chipSelected,
+            ]}
+            onPress={() => selectPreset("custom")}
+            accessibilityLabel="Custom date range"
+          >
+            <MaterialCommunityIcons
+              name="calendar-outline"
+              size={18}
+              color={preset === "custom" ? "#ffffff" : colors.textSecondary}
+            />
+          </Pressable>
+        </ScrollView>
+
+        <View style={styles.rangeRow}>
+          <DateSwitcher
+            layout="block"
+            label={rangeNavLabel}
+            direction={dateDirection}
+            onPrev={() => shiftPeriod(1)}
+            onNext={() => shiftPeriod(-1)}
+            canGoNext={canGoNext}
           />
         </View>
-      ) : null}
-
-      <View style={styles.listTabs}>
-        {(
-          [
-            ["summary", "Summary"],
-            ["income", "Income"],
-            ["expense", "Expenses"],
-          ] as const
-        ).map(([key, label]) => (
-          <Pressable
-            key={key}
-            style={[styles.listTab, listTab === key && styles.listTabActive]}
-            onPress={() => setListTab(key)}
-          >
-            <Text
-              style={[
-                styles.listTabText,
-                listTab === key && styles.listTabTextActive,
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        ))}
       </View>
 
-      {loading || !totals ? (
-        <ActivityIndicator style={{ marginTop: 32 }} color={colors.primary} />
-      ) : listTab === "summary" ? (
+      <GestureDetector gesture={panGesture}>
         <ScrollView
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={refresh} />
           }
-          contentContainerStyle={{ paddingBottom: scrollBottom }}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: scrollBottom },
+          ]}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.rangeCaption}>{rangeLabel}</Text>
-          <View style={shared.card}>
-            <Row label="Product sales" value={formatMoney(totals.salesTotal)} />
-            <Row
-              label="Manual income"
-              value={formatMoney(totals.incomeTotal)}
+          {loading && !totals ? (
+            <ReportsSkeleton />
+          ) : !totals ? null : !hasEntries ? (
+            <ReportsEmptyState
+              onAddEntry={onAddEntry ?? (() => {})}
             />
-            <Row
-              label="Total in"
-              value={formatMoney(totals.salesTotal + totals.incomeTotal)}
-              bold
-            />
-            <Row label="Expenses" value={formatMoney(totals.expensesTotal)} />
-            <Row label="Net" value={formatMoney(totals.netTotal)} bold />
-          </View>
-
-          <Text style={styles.sectionTitle}>Expenses by category</Text>
-          {breakdown.length === 0 ? (
-            <Text style={styles.empty}>No expenses in this period.</Text>
           ) : (
-            breakdown.map((row) => (
-              <View key={row.name} style={shared.card}>
-                <View style={shared.rowBetween}>
-                  <Text style={styles.itemTitle}>{row.name}</Text>
-                  <Text style={styles.expenseAmount}>
-                    {formatMoney(row.total)}
-                  </Text>
-                </View>
-              </View>
-            ))
+            <View style={styles.cards}>
+              <StaggerIn index={0} animate={playEntrance}>
+                <ReportSummaryCard
+                  totals={totals}
+                  comparisonPercent={comparisonPercent}
+                  comparisonCaption={comparisonCaption(preset)}
+                  expanded={totalInExpanded}
+                  onToggleTotalIn={() => setTotalInExpanded((v) => !v)}
+                />
+              </StaggerIn>
+
+              <StaggerIn index={1} animate={playEntrance}>
+                <CategoryBreakdownCard
+                  expenseRows={expenseBreakdown}
+                  incomeRows={incomeBreakdown}
+                  animateKey={animateKey}
+                  onPressCategory={(side, name) =>
+                    setFilterSheet({ side, name })
+                  }
+                />
+              </StaggerIn>
+
+              <StaggerIn index={2} animate={playEntrance}>
+                <PaymentMethodsCard mix={paymentMix} />
+              </StaggerIn>
+            </View>
           )}
         </ScrollView>
-      ) : listTab === "income" ? (
-        <FlatList
-          data={income}
-          keyExtractor={(item) => `${item.kind}-${item.id}`}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-          }
-          contentContainerStyle={{ paddingBottom: scrollBottom }}
-          ListEmptyComponent={
-            <Text style={styles.empty}>No income in this period.</Text>
-          }
-          renderItem={({ item }) => (
-            <View style={shared.card}>
-              <View style={shared.rowBetween}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.itemTitle}>{item.title}</Text>
-                  <Text style={shared.muted}>
-                    {item.kind === "sale" ? "Sale" : "Manual"} ·{" "}
-                    {formatDayLocal(item.at)} {formatTimeLocal(item.at)}
-                    {item.paymentName ? ` · ${item.paymentName}` : ""}
-                  </Text>
-                </View>
-                <Text style={styles.incomeAmount}>
-                  +{formatMoney(item.amount)}
-                </Text>
-              </View>
-            </View>
-          )}
-        />
-      ) : (
-        <FlatList
-          data={expenses}
-          keyExtractor={(item) => item.id}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-          }
-          contentContainerStyle={{ paddingBottom: scrollBottom }}
-          ListEmptyComponent={
-            <Text style={styles.empty}>No expenses in this period.</Text>
-          }
-          renderItem={({ item }) => (
-            <View style={shared.card}>
-              <View style={shared.rowBetween}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.itemTitle}>{item.title}</Text>
-                  <Text style={shared.muted}>
-                    {formatDayLocal(item.at)} {formatTimeLocal(item.at)}
-                    {item.categoryName ? ` · ${item.categoryName}` : ""}
-                  </Text>
-                </View>
-                <Text style={styles.expenseAmount}>
-                  −{formatMoney(item.amount)}
-                </Text>
-              </View>
-            </View>
-          )}
-        />
-      )}
-    </View>
-  );
-}
+      </GestureDetector>
 
-function Row({
-  label,
-  value,
-  bold,
-}: {
-  label: string;
-  value: string;
-  bold?: boolean;
-}) {
-  return (
-    <View style={[shared.rowBetween, { marginBottom: 8 }]}>
-      <Text style={[styles.rowLabel, bold && styles.bold]}>{label}</Text>
-      <Text style={[styles.rowValue, bold && styles.bold]}>{value}</Text>
+      <ReportCustomRangeSheet
+        visible={customSheetOpen}
+        fromYmd={customFromYmd}
+        toYmd={customToYmd}
+        onClose={() => setCustomSheetOpen(false)}
+        onApply={(from, to) => {
+          setCustomFromYmd(from);
+          setCustomToYmd(to);
+          setPreset("custom");
+          setPeriodOffset(0);
+        }}
+      />
+
+      {filterSheet ? (
+        <FilteredTransactionsSheet
+          visible
+          title={filterTitle}
+          side={filterSheet.side}
+          incomeRows={filteredIncome(filterSheet.name)}
+          expenseRows={filteredExpense(filterSheet.name)}
+          onClose={() => setFilterSheet(null)}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  presetRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    paddingHorizontal: 20,
-    marginBottom: 10,
+  screen: {
+    flex: 1,
+    backgroundColor: SCREEN_BG,
   },
-  customRange: {
+  header: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
-    marginBottom: 10,
+    paddingBottom: 12,
   },
-  rangeDash: {
+  headerTitle: {
     fontSize: 18,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    paddingBottom: 14,
+    fontWeight: "500",
+    color: colors.text,
   },
-  presetChip: {
-    alignSelf: "flex-start",
+  shareBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  shareText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: CHIP_GREEN,
+  },
+  periodBlock: {
+    paddingHorizontal: 20,
+    gap: 10,
+    marginBottom: 10,
+  },
+  chipScroll: {
+    flexGrow: 0,
+  },
+  chipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingRight: 8,
+  },
+  chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: "#e8ecef",
+    borderWidth: 1,
+    borderColor: "#E4E6EA",
+    backgroundColor: "#ffffff",
   },
-  presetActive: { backgroundColor: colors.primary },
-  presetText: { fontSize: 14, fontWeight: "600", color: colors.textSecondary },
-  presetTextActive: { color: "#fff" },
-  listTabs: {
-    flexDirection: "row",
-    marginHorizontal: 20,
-    backgroundColor: "#e8ecef",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 8,
-  },
-  listTab: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
+  chipIcon: {
+    width: 38,
+    height: 36,
+    paddingHorizontal: 0,
     alignItems: "center",
+    justifyContent: "center",
   },
-  listTabActive: { backgroundColor: "#fff" },
-  listTabText: { fontSize: 14, fontWeight: "600", color: colors.textSecondary },
-  listTabTextActive: { color: colors.primary },
-  rangeCaption: {
+  chipSelected: {
+    backgroundColor: CHIP_GREEN,
+    borderColor: CHIP_GREEN,
+  },
+  chipText: {
     fontSize: 13,
+    fontWeight: "600",
     color: colors.textSecondary,
-    paddingHorizontal: 20,
-    marginBottom: 4,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    paddingHorizontal: 20,
-    marginTop: 12,
-    marginBottom: 4,
+  chipTextSelected: {
+    color: "#ffffff",
   },
-  empty: {
-    textAlign: "center",
-    color: colors.textSecondary,
-    marginTop: 24,
-    paddingHorizontal: 20,
+  rangeRow: {
+    width: "100%",
   },
-  itemTitle: { fontSize: 16, fontWeight: "600", color: colors.text },
-  incomeAmount: { fontSize: 16, fontWeight: "700", color: colors.income },
-  expenseAmount: { fontSize: 16, fontWeight: "700", color: colors.expense },
-  rowLabel: { fontSize: 15, color: colors.textSecondary },
-  rowValue: { fontSize: 15, color: colors.text },
-  bold: { fontWeight: "700", color: colors.text },
+  scroll: {
+    paddingHorizontal: 20,
+    flexGrow: 1,
+  },
+  cards: {
+    gap: 10,
+  },
 });

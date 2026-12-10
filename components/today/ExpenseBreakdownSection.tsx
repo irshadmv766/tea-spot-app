@@ -1,15 +1,22 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { categoryColors, colors, radius } from "../../lib/theme";
 import type { ExpenseCategoryRow } from "../../lib/types";
+import { CategoryBar } from "../animations/CategoryBar";
+import { PressableScale } from "../animations/PressableScale";
 
 type Props = {
   breakdown: ExpenseCategoryRow[];
   onPressMore?: () => void;
+  fillKey: string | number;
 };
 
-export function ExpenseBreakdownSection({ breakdown, onPressMore }: Props) {
+export function ExpenseBreakdownSection({
+  breakdown,
+  onPressMore,
+  fillKey,
+}: Props) {
   if (breakdown.length === 0) return null;
 
   const expenseTotal = breakdown.reduce((a, b) => a + b.total, 0);
@@ -20,16 +27,14 @@ export function ExpenseBreakdownSection({ breakdown, onPressMore }: Props) {
     return { ...item, pct, color: categoryColors[i % categoryColors.length] };
   });
 
-  const top = legend.slice(0, 3);
   const hasMore = legend.length > 3;
 
   return (
     <View style={styles.section}>
-      <Pressable
+      <PressableScale
         style={styles.header}
         onPress={onPressMore}
         disabled={!onPressMore}
-        accessibilityRole={onPressMore ? "button" : undefined}
       >
         <View style={styles.headerLeft}>
           <MaterialCommunityIcons
@@ -46,40 +51,16 @@ export function ExpenseBreakdownSection({ breakdown, onPressMore }: Props) {
             color={colors.textSecondary}
           />
         ) : null}
-      </Pressable>
+      </PressableScale>
 
-      <View style={styles.bar}>
-        {legend.map((item) => (
-          <View
-            key={item.name}
-            style={[
-              styles.segment,
-              {
-                flex: item.pct || 0.001,
-                backgroundColor: item.color,
-              },
-            ]}
-          />
-        ))}
-      </View>
+      <CategoryBar segments={legend} fillKey={fillKey} />
 
-      <View style={styles.legendRow}>
-        {top.map((item) => (
-          <View key={item.name} style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: item.color }]} />
-            <Text style={styles.legendText} numberOfLines={1}>
-              {item.name}{" "}
-              <Text style={styles.legendPct}>{item.pct}%</Text>
-            </Text>
-          </View>
-        ))}
-        {hasMore ? (
-          <View style={styles.legendItem}>
-            <View style={[styles.dot, { backgroundColor: colors.border }]} />
-            <Text style={styles.legendText}>more</Text>
-          </View>
-        ) : null}
-      </View>
+      {hasMore ? (
+        <View style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: colors.border }]} />
+          <Text style={styles.legendText}>more</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -109,24 +90,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
-  bar: {
-    flexDirection: "row",
-    height: 10,
-    borderRadius: radius.sm,
-    overflow: "hidden",
-    marginBottom: 12,
-  },
-  segment: { minWidth: 3 },
-  legendRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
   legendItem: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    maxWidth: "48%",
+    marginTop: 4,
   },
   dot: {
     width: 8,
@@ -137,10 +105,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     color: colors.textSecondary,
-    flexShrink: 1,
-  },
-  legendPct: {
-    fontWeight: "800",
-    color: colors.text,
   },
 });

@@ -40,9 +40,10 @@ export async function createManualEntry(
     categoryId: string | null;
     paymentMethodId: string | null;
     note: string | null;
+    entryDate?: string;
   }
 ) {
-  const at = new Date().toISOString();
+  const at = input.entryDate ?? new Date().toISOString();
   const base = {
     title: input.title.trim(),
     amount: input.amount,

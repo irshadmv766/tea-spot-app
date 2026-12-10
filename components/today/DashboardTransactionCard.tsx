@@ -1,11 +1,12 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { ComponentProps } from "react";
 
 import { formatMoney } from "../../lib/format";
 import { ledgerBucketFromLabels } from "../../lib/payment-bucket";
 import { categoryColors, colors, radius } from "../../lib/theme";
 import type { DayTransactionRow } from "../../lib/types";
+import { PressableScale } from "../animations/PressableScale";
 
 type Props = {
   item: DayTransactionRow;
@@ -83,11 +84,10 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
   const visual = transactionVisual(item);
 
   return (
-    <Pressable
+    <PressableScale
       style={styles.card}
       onLongPress={onLongPress}
       delayLongPress={400}
-      android_ripple={{ color: `${colors.border}44` }}
     >
       <View style={[styles.iconCircle, { backgroundColor: visual.bg }]}>
         <MaterialCommunityIcons
@@ -122,7 +122,7 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
         {isExpense ? "−" : "+"}
         {formatMoney(item.amount)}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 

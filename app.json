@@ -35,7 +35,8 @@
         {
           "photosPermission": "Allow Teaspot Billing to choose photos for product images."
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

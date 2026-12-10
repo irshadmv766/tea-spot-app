@@ -1,0 +1,121 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+  FadeOutLeft,
+  LinearTransition,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+
+import { DashboardTransactionCard } from "../today/DashboardTransactionCard";
+import { PressableScale } from "./PressableScale";
+import { colors } from "../../lib/theme";
+import type { DayTransactionRow } from "../../lib/types";
+
+type Props = {
+  item: DayTransactionRow;
+  index: number;
+  isNew?: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  onLongPress: () => void;
+};
+
+export function AnimatedTransactionRow({
+  item,
+  index,
+  isNew,
+  onEdit,
+  onDelete,
+  onLongPress,
+}: Props) {
+  const isExpense = item.kind === "expense";
+  const flash = useSharedValue(isNew ? 1 : 0);
+
+  useEffect(() => {
+    if (!isNew) return;
+    flash.value = 1;
+    flash.value = withTiming(0, { duration: 1200 });
+  }, [flash, isNew]);
+
+  const bgStyle = useAnimatedStyle(() => {
+    const base = colors.card;
+    const tint = isExpense ? "#fce8ec" : "#e8f5e9";
+    return {
+      backgroundColor: interpolateColor(flash.value, [0, 1], [base, tint]),
+    };
+  });
+
+  const entering = isNew
+    ? FadeInUp.springify()
+    : FadeInDown.delay(Math.min(index, 8) * 40).springify();
+
+  return (
+    <Animated.View
+      layout={LinearTransition.springify()}
+      entering={entering}
+      exiting={FadeOutLeft.duration(220)}
+      style={styles.outer}
+    >
+      <ReanimatedSwipeable
+        friction={2}
+        rightThreshold={48}
+        renderRightActions={() => (
+          <View style={styles.actions}>
+            <PressableScale style={styles.editBtn} onPress={onEdit}>
+              <MaterialCommunityIcons name="pencil" size={20} color="#fff" />
+              <Text style={styles.actionText}>Edit</Text>
+            </PressableScale>
+            <PressableScale style={styles.deleteBtn} onPress={onDelete}>
+              <MaterialCommunityIcons name="trash-can" size={20} color="#fff" />
+              <Text style={styles.actionText}>Delete</Text>
+            </PressableScale>
+          </View>
+        )}
+      >
+        <Animated.View style={bgStyle}>
+          <DashboardTransactionCard item={item} onLongPress={onLongPress} />
+        </Animated.View>
+      </ReanimatedSwipeable>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  outer: { marginBottom: 0 },
+  actions: {
+    flexDirection: "row",
+    height: "100%",
+    alignItems: "stretch",
+  },
+  editBtn: {
+    width: 72,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  deleteBtn: {
+    width: 72,
+    backgroundColor: colors.expense,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    marginRight: 4,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+  actionText: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+});

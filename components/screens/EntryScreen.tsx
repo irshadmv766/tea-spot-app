@@ -1,3 +1,5 @@
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -10,10 +12,29 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
-import { useFeedback } from "../feedback/FeedbackProvider";
-import { ScreenHeader } from "../ui/ScreenHeader";
-import { SearchableSelect } from "../ui/SearchableSelect";
+import {
+  amountRawFromNumber,
+  formatAmountDisplay,
+  parseAmountRaw,
+  sanitizeAmountRaw,
+} from "../../lib/entry-amount";
+import {
+  getLastPaymentId,
+  getRecentCategoryIds,
+  setLastPaymentId,
+  touchRecentCategory,
+} from "../../lib/entry-preferences";
+import { accentForKind, categoryIconForName, entryAccent } from "../../lib/entry-ui";
 import {
   createManualEntry,
   deleteExpense,
@@ -23,74 +44,155 @@ import {
   loadEntryCatalog,
   updateManualEntry,
 } from "../../lib/actions";
+import {
+  dateToShopYmd,
+  formatDayShortFromYmd,
+  shopTodayYmd,
+  ymdToDate,
+} from "../../lib/dates";
+import {
+  chipForPaymentId,
+  PAYMENT_CHIPS,
+  paymentIdForChip,
+  type PaymentChipKey,
+} from "../../lib/payment-chips";
 import { pickDefaultCashPaymentId } from "../../lib/payment-bucket";
 import { useSafeLayout } from "../../lib/safe-layout";
 import { colors, shared } from "../../lib/theme";
-import type {
-  CategoryRow,
-  EntryKind,
-  PaymentRow,
-} from "../../lib/types";
+import type { CategoryRow, EntryKind, PaymentRow } from "../../lib/types";
+import { useFeedback } from "../feedback/FeedbackProvider";
+import { EntryDatePickerSheet } from "../entry/EntryDatePickerSheet";
+import { KindSegmentedControl } from "../entry/KindSegmentedControl";
+import { NewCategorySheet } from "../entry/NewCategorySheet";
+import { ScaleChip } from "../entry/ScaleChip";
+
+const QUICK_ADD = [100, 500, 1000, 5000] as const;
+const NOTE_EXPANDED_HEIGHT = 96;
 
 type Props = {
   userId: string;
   initialKind?: EntryKind;
   editId?: string | null;
+  dashboardDayOffset?: number;
+  defaultDateYmd: string;
   onSaved: () => void;
-  onBack?: () => void;
+  onClose?: () => void;
 };
 
 export function EntryScreen({
   userId,
   initialKind = "income",
   editId = null,
+  dashboardDayOffset = 0,
+  defaultDateYmd,
   onSaved,
-  onBack,
+  onClose,
 }: Props) {
   const feedback = useFeedback();
-  const { scrollBottom } = useSafeLayout();
+  const { top, scrollBottom } = useSafeLayout();
+  const reducedMotion = useReducedMotion();
+
   const [kind, setKind] = useState<EntryKind>(initialKind);
   const [title, setTitle] = useState("");
-  const [amount, setAmount] = useState("");
+  const [amountRaw, setAmountRaw] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [paymentId, setPaymentId] = useState("");
   const [note, setNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [recentCategoryIds, setRecentCategoryIds] = useState<string[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [entryDate, setEntryDate] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [entryDateYmd, setEntryDateYmd] = useState(defaultDateYmd);
+  const [entryDateIso, setEntryDateIso] = useState<string | null>(null);
+  const [amountHint, setAmountHint] = useState<string | null>(null);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [categorySheetOpen, setCategorySheetOpen] = useState(false);
+
+  const kindProgress = useSharedValue(initialKind === "income" ? 0 : 1);
+  const amountScale = useSharedValue(1);
+  const amountShakeX = useSharedValue(0);
+  const noteHeight = useSharedValue(0);
+
   const isEdit = Boolean(editId);
+  const accent = accentForKind(kind);
+  const parsedAmount = parseAmountRaw(amountRaw);
+  const amountLabel = formatAmountDisplay(amountRaw);
 
-  const categoryOptions = useMemo(
-    () => [
-      { label: "— None —", value: "" },
-      ...categories.map((c) => ({ label: c.name, value: c.id })),
-    ],
-    [categories]
-  );
+  const dateChipLabel = useMemo(() => {
+    const short = formatDayShortFromYmd(entryDateYmd);
+    if (entryDateYmd === shopTodayYmd()) {
+      return `Today, ${short}`;
+    }
+    return short;
+  }, [entryDateYmd]);
 
-  const paymentOptions = useMemo(
-    () =>
-      payments.length === 0
-        ? [{ label: "— None —", value: "" }]
-        : payments.map((p) => ({ label: p.name, value: p.id })),
-    [payments]
+  const applyEntryDateYmd = useCallback((ymd: string) => {
+    setEntryDateYmd(ymd);
+    setEntryDateIso(ymdToDate(ymd).toISOString());
+  }, []);
+
+  const openDatePicker = useCallback(() => {
+    setDatePickerOpen(true);
+  }, []);
+
+  const sortedCategories = useMemo(() => {
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    const ordered: CategoryRow[] = [];
+    for (const id of recentCategoryIds) {
+      const row = byId.get(id);
+      if (row) ordered.push(row);
+    }
+    for (const c of categories) {
+      if (!recentCategoryIds.includes(c.id)) ordered.push(c);
+    }
+    return ordered;
+  }, [categories, recentCategoryIds]);
+
+  useEffect(() => {
+    kindProgress.value = withTiming(kind === "income" ? 0 : 1, { duration: 250 });
+  }, [kind, kindProgress]);
+
+  useEffect(() => {
+    noteHeight.value = withTiming(noteOpen ? NOTE_EXPANDED_HEIGHT : 0, {
+      duration: 220,
+    });
+  }, [noteOpen, noteHeight]);
+
+  useEffect(() => {
+    if (!editId) {
+      applyEntryDateYmd(defaultDateYmd);
+    }
+  }, [defaultDateYmd, editId, applyEntryDateYmd]);
+
+  const resolveDefaultPayment = useCallback(
+    async (k: EntryKind, list: PaymentRow[]) => {
+      const remembered = await getLastPaymentId(k);
+      if (remembered && list.some((p) => p.id === remembered)) {
+        return remembered;
+      }
+      if (k === "expense") {
+        return pickDefaultCashPaymentId(list);
+      }
+      const cashId = paymentIdForChip(list, "cash");
+      return cashId || list[0]?.id || "";
+    },
+    []
   );
 
   const refreshCatalog = useCallback(async () => {
     setLoadingCatalog(true);
     try {
       const data = await loadEntryCatalog(kind);
+      const recent = await getRecentCategoryIds(kind);
       setCategories(data.categories);
       setPayments(data.payments);
+      setRecentCategoryIds(recent);
       if (!isEdit) {
         setCategoryId("");
-        setPaymentId(
-          kind === "expense"
-            ? pickDefaultCashPaymentId(data.payments)
-            : data.payments[0]?.id ?? ""
-        );
+        setPaymentId(await resolveDefaultPayment(kind, data.payments));
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not load options.";
@@ -98,7 +200,7 @@ export function EntryScreen({
     } finally {
       setLoadingCatalog(false);
     }
-  }, [kind, isEdit]);
+  }, [kind, isEdit, resolveDefaultPayment, feedback]);
 
   useEffect(() => {
     refreshCatalog();
@@ -106,7 +208,7 @@ export function EntryScreen({
 
   useEffect(() => {
     if (!editId) {
-      setEntryDate(null);
+      setEntryDateIso(null);
       return;
     }
 
@@ -120,18 +222,18 @@ export function EntryScreen({
             : await getManualIncomeEntry(editId);
         if (cancelled) return;
         setTitle(record.title);
-        setAmount(String(record.amount));
+        setAmountRaw(amountRawFromNumber(record.amount));
         setCategoryId(record.category_id ?? "");
+        const catalog = await loadEntryCatalog(kind);
         setPaymentId(
           record.payment_method_id ??
-            (kind === "expense"
-              ? pickDefaultCashPaymentId(
-                  (await loadEntryCatalog(kind)).payments
-                )
-              : "")
+            (await resolveDefaultPayment(kind, catalog.payments))
         );
         setNote(record.description ?? "");
-        setEntryDate(record.entry_date);
+        setNoteOpen(Boolean(record.description?.trim()));
+        const ymd = dateToShopYmd(new Date(record.entry_date));
+        applyEntryDateYmd(ymd);
+        setEntryDateIso(record.entry_date);
       } catch (e) {
         if (!cancelled) {
           feedback.error(
@@ -147,28 +249,119 @@ export function EntryScreen({
     return () => {
       cancelled = true;
     };
-  }, [editId, kind, refreshCatalog]);
+  }, [editId, kind, resolveDefaultPayment, feedback, applyEntryDateYmd]);
 
-  function resetForm() {
-    setTitle("");
-    setAmount("");
-    setNote("");
-    setCategoryId("");
-    setPaymentId(
-      kind === "expense"
-        ? pickDefaultCashPaymentId(payments)
-        : payments[0]?.id ?? ""
+  const amountColorStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(
+      kindProgress.value,
+      [0, 1],
+      [entryAccent.income.text, entryAccent.expense.text]
+    ),
+  }));
+
+  const saveBtnBgStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      kindProgress.value,
+      [0, 1],
+      [entryAccent.income.solid, entryAccent.expense.solid]
+    ),
+  }));
+
+  const amountAnimStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: amountScale.value },
+      { translateX: amountShakeX.value },
+    ],
+  }));
+
+  const noteWrapStyle = useAnimatedStyle(() => ({
+    height: noteHeight.value,
+    opacity: noteHeight.value > 4 ? 1 : 0,
+  }));
+
+  function pulseAmount() {
+    if (reducedMotion) return;
+    amountScale.value = 1;
+    amountScale.value = withSequence(
+      withSpring(1.06, { damping: 10, stiffness: 380 }),
+      withSpring(1, { damping: 12, stiffness: 320 })
     );
   }
 
-  async function save() {
-    const parsed = Number(amount.replace(/,/g, ""));
-    if (!title.trim()) {
-      feedback.error("Title required", "Add a short description.");
+  function shakeAmount() {
+    if (reducedMotion) {
+      setAmountHint("Enter an amount");
       return;
     }
+    amountShakeX.value = 0;
+    amountShakeX.value = withSequence(
+      withTiming(-8, { duration: 50 }),
+      withTiming(8, { duration: 50 }),
+      withTiming(-6, { duration: 50 }),
+      withTiming(6, { duration: 50 }),
+      withTiming(0, { duration: 50 })
+    );
+    setAmountHint("Enter an amount");
+  }
+
+  function onAmountChange(text: string) {
+    setAmountHint(null);
+    setAmountRaw(sanitizeAmountRaw(text));
+  }
+
+  function addQuickAmount(delta: number) {
+    const next = parseAmountRaw(amountRaw) + delta;
+    setAmountRaw(amountRawFromNumber(next));
+    setAmountHint(null);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    pulseAmount();
+  }
+
+  function toggleCategory(id: string) {
+    setCategoryId((prev) => (prev === id ? "" : id));
+  }
+
+  function selectPaymentChip(chip: PaymentChipKey) {
+    const id = paymentIdForChip(payments, chip);
+    if (id) setPaymentId(id);
+  }
+
+  function resetForm() {
+    setTitle("");
+    setAmountRaw("");
+    setNote("");
+    setNoteOpen(false);
+    setCategoryId("");
+    setAmountHint(null);
+    void resolveDefaultPayment(kind, payments).then(setPaymentId);
+  }
+
+  async function onCategoryCreated(name: string) {
+    try {
+      const data = await loadEntryCatalog(kind);
+      setCategories(data.categories);
+      setPayments(data.payments);
+      const fresh = data.categories.find(
+        (c) => c.name.toLowerCase() === name.toLowerCase()
+      );
+      if (fresh) setCategoryId(fresh.id);
+    } catch {
+      await refreshCatalog();
+    }
+  }
+
+  async function save() {
+    const parsed = parseAmountRaw(amountRaw);
     if (!Number.isFinite(parsed) || parsed <= 0) {
-      feedback.error("Amount required", "Enter a valid amount.");
+      shakeAmount();
+      return;
+    }
+
+    const categoryName =
+      categories.find((c) => c.id === categoryId)?.name?.trim() ?? "";
+    const resolvedTitle = title.trim() || categoryName;
+    if (!resolvedTitle) {
+      feedback.error("Title required", "Add a title or pick a category.");
       return;
     }
     if (kind === "expense" && !paymentId) {
@@ -178,38 +371,47 @@ export function EntryScreen({
 
     setSaving(true);
     try {
-      if (editId && entryDate) {
+      if (editId) {
+        const entryDate =
+          entryDateIso ?? ymdToDate(entryDateYmd).toISOString();
         await updateManualEntry(kind, editId, {
-          title,
+          title: resolvedTitle,
           amount: parsed,
           categoryId: categoryId || null,
           paymentMethodId: paymentId || null,
           note: note || null,
           entryDate,
         });
-        feedback.success(
-          kind === "income" ? "Income updated" : "Expense updated"
-        );
       } else {
+        const entryDate =
+          entryDateIso ?? ymdToDate(entryDateYmd).toISOString();
         await createManualEntry(kind, userId, {
-          title,
+          title: resolvedTitle,
           amount: parsed,
           categoryId: categoryId || null,
           paymentMethodId: paymentId || null,
           note: note || null,
+          entryDate,
         });
-        feedback.success(
-          kind === "income" ? "Income recorded" : "Expense recorded"
-        );
         resetForm();
       }
-      onSaved();
+
+      if (categoryId) await touchRecentCategory(kind, categoryId);
+      if (paymentId) await setLastPaymentId(kind, paymentId);
+
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setSaveSuccess(false);
+        setSaving(false);
+        onSaved();
+      }, 520);
+      return;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not save.";
       feedback.error("Couldn't save right now", message, {
         onRetry: () => save(),
       });
-    } finally {
       setSaving(false);
     }
   }
@@ -245,174 +447,522 @@ export function EntryScreen({
     });
   }
 
+  const saveLabel = useMemo(() => {
+    const money = formatAmountDisplay(amountRaw);
+    if (isEdit) return `Update · ${money}`;
+    const verb = kind === "income" ? "income" : "expense";
+    return `Save ${verb} · ${money}`;
+  }, [amountRaw, isEdit, kind]);
+
+  const selectedPaymentChip = chipForPaymentId(payments, paymentId);
+
   return (
     <KeyboardAvoidingView
-      style={shared.screen}
-      behavior={Platform.OS === "android" ? "padding" : undefined}
+      style={[shared.screen, { paddingTop: top }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
     >
-      <ScreenHeader
-        title={isEdit ? "Edit entry" : "Add entry"}
-        onBack={onBack}
-      />
-
-      <View style={styles.tabs}>
-        {(["income", "expense"] as const).map((tab) => (
-          <Pressable
-            key={tab}
-            style={[styles.tab, kind === tab && styles.tabActive]}
-            onPress={() => !isEdit && setKind(tab)}
-            disabled={isEdit}
-          >
-            <Text style={[styles.tabText, kind === tab && styles.tabTextActive]}>
-              {tab === "income" ? "Income" : "Expense"}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={styles.header}>
+        <Pressable
+          onPress={onClose}
+          style={styles.headerBtn}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        >
+          <Ionicons name="close" size={26} color={colors.text} />
+        </Pressable>
+        <Text style={styles.headerTitle}>
+          {isEdit ? "Edit entry" : "New entry"}
+        </Text>
+        <View style={styles.headerRight}>
+          {isEdit ? (
+            <Pressable onPress={confirmDelete} hitSlop={8} disabled={saving}>
+              <Text style={styles.deleteLink}>Delete</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              style={styles.dateChip}
+              onPress={openDatePicker}
+              accessibilityRole="button"
+              accessibilityLabel="Change entry date"
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={16}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.dateChipText} numberOfLines={1}>
+                {dateChipLabel}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={14}
+                color={colors.textSecondary}
+              />
+            </Pressable>
+          )}
+        </View>
       </View>
+
+      {isEdit ? (
+        <View style={styles.editDateRow}>
+          <Pressable
+            style={styles.dateChip}
+            onPress={openDatePicker}
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name="calendar-outline"
+              size={16}
+              color={colors.textSecondary}
+            />
+            <Text style={styles.dateChipText}>{dateChipLabel}</Text>
+            <Ionicons
+              name="chevron-down"
+              size={14}
+              color={colors.textSecondary}
+            />
+          </Pressable>
+        </View>
+      ) : null}
+
+      <KindSegmentedControl
+        kind={kind}
+        onKindChange={setKind}
+        disabled={isEdit}
+        incomeText={entryAccent.income.text}
+        expenseText={entryAccent.expense.text}
+      />
 
       {loadingCatalog ? (
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={accent.solid} />
         </View>
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.form, { paddingBottom: scrollBottom }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Text style={styles.label}>Title</Text>
-          <TextInput
-            style={styles.input}
-            value={title}
-            onChangeText={setTitle}
-            placeholder={kind === "income" ? "e.g. Cash sale" : "e.g. Milk"}
-          />
-
-          <Text style={styles.label}>Amount (₹)</Text>
-          <TextInput
-            style={[styles.input, styles.amountInput]}
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-          />
-
-          <Text style={styles.label}>Category (optional)</Text>
-          <SearchableSelect
-            value={categoryId}
-            onValueChange={setCategoryId}
-            options={categoryOptions}
-            placeholder="— None —"
-          />
-
-          <Text style={styles.label}>
-            Payment{kind === "expense" ? " (required)" : ""}
-          </Text>
-          <SearchableSelect
-            value={paymentId}
-            onValueChange={setPaymentId}
-            options={paymentOptions}
-            placeholder={
-              kind === "expense" ? "Cash, UPI, or Bank transfer" : "Select payment"
-            }
-          />
-
-          <Text style={styles.label}>Note (optional)</Text>
-          <TextInput
-            style={[styles.input, styles.noteInput]}
-            value={note}
-            onChangeText={setNote}
-            multiline
-            placeholder="Short note"
-          />
-
-          <Pressable
-            style={[styles.saveBtn, saving && styles.btnDisabled]}
-            onPress={save}
-            disabled={saving}
+        <>
+          <ScrollView
+            contentContainerStyle={[
+              styles.scroll,
+              { paddingBottom: scrollBottom + 88 },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            {saving ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.saveBtnText}>
-                {isEdit
-                  ? "Save changes"
-                  : `Save ${kind === "income" ? "income" : "expense"}`}
-              </Text>
-            )}
-          </Pressable>
+            <View style={styles.amountBlock}>
+              <Text style={styles.amountLabel}>Amount</Text>
+              <Animated.View style={amountAnimStyle}>
+                <Animated.Text style={[styles.amountDisplay, amountColorStyle]}>
+                  {amountLabel}
+                </Animated.Text>
+                <TextInput
+                  value={amountRaw}
+                  onChangeText={onAmountChange}
+                  keyboardType="decimal-pad"
+                  style={styles.amountInput}
+                  autoFocus={!isEdit}
+                  caretHidden
+                  selectionColor={accent.solid}
+                  accessibilityLabel="Amount"
+                />
+              </Animated.View>
+              {amountHint ? (
+                <Text style={styles.amountHint}>{amountHint}</Text>
+              ) : null}
+              <View style={styles.quickRow}>
+                {QUICK_ADD.map((n) => (
+                  <ScaleChip
+                    key={n}
+                    style={styles.quickChip}
+                    onPress={() => addQuickAmount(n)}
+                  >
+                    <Text style={styles.quickChipText}>
+                      +{new Intl.NumberFormat("en-IN").format(n)}
+                    </Text>
+                  </ScaleChip>
+                ))}
+              </View>
+            </View>
 
-          {isEdit ? (
-            <Pressable
-              style={styles.deleteBtn}
-              onPress={confirmDelete}
-              disabled={saving}
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Title</Text>
+              <TextInput
+                style={styles.titleInput}
+                value={title}
+                onChangeText={setTitle}
+                placeholder={
+                  kind === "income"
+                    ? "Cash sale"
+                    : "What did you spend on?"
+                }
+                placeholderTextColor="#a3aab4"
+              />
+            </View>
+
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Category</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {sortedCategories.map((c) => {
+                  const selected = categoryId === c.id;
+                  return (
+                    <ScaleChip
+                      key={c.id}
+                      style={[
+                        styles.choiceChip,
+                        selected && {
+                          borderColor: accent.solid,
+                          backgroundColor: accent.fill,
+                        },
+                      ]}
+                      onPress={() => toggleCategory(c.id)}
+                      accessibilityState={{ selected }}
+                    >
+                      <MaterialCommunityIcons
+                        name={categoryIconForName(c.name)}
+                        size={16}
+                        color={selected ? accent.text : colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.choiceChipText,
+                          selected && {
+                            color: accent.text,
+                            fontWeight: "500",
+                          },
+                        ]}
+                      >
+                        {c.name}
+                      </Text>
+                    </ScaleChip>
+                  );
+                })}
+                <ScaleChip
+                  style={styles.choiceChip}
+                  onPress={() => setCategorySheetOpen(true)}
+                >
+                  <MaterialCommunityIcons
+                    name="plus"
+                    size={16}
+                    color={colors.textSecondary}
+                  />
+                  <Text style={styles.choiceChipText}>New</Text>
+                </ScaleChip>
+              </ScrollView>
+            </View>
+
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Paid via</Text>
+              <View style={styles.payRow}>
+                {PAYMENT_CHIPS.map((chip) => {
+                  const selected = selectedPaymentChip === chip.key;
+                  const iconName =
+                    chip.icon === "cash"
+                      ? "cash"
+                      : chip.icon === "qrcode"
+                        ? "qrcode"
+                        : "bank-outline";
+                  return (
+                    <ScaleChip
+                      key={chip.key}
+                      style={[
+                        styles.payChip,
+                        selected && {
+                          borderColor: accent.solid,
+                          backgroundColor: accent.fill,
+                        },
+                      ]}
+                      onPress={() => selectPaymentChip(chip.key)}
+                      accessibilityState={{ selected }}
+                    >
+                      <MaterialCommunityIcons
+                        name={iconName}
+                        size={18}
+                        color={selected ? accent.text : colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.payChipText,
+                          selected && {
+                            color: accent.text,
+                            fontWeight: "500",
+                          },
+                        ]}
+                      >
+                        {chip.label}
+                      </Text>
+                    </ScaleChip>
+                  );
+                })}
+              </View>
+            </View>
+
+            {noteOpen ? null : (
+              <Pressable
+                style={styles.noteLink}
+                onPress={() => setNoteOpen(true)}
+              >
+                <MaterialCommunityIcons
+                  name="note-text-outline"
+                  size={18}
+                  color={colors.textSecondary}
+                />
+                <Text style={styles.noteLinkText}>Add a note</Text>
+              </Pressable>
+            )}
+
+            <Animated.View style={[styles.noteWrap, noteWrapStyle]}>
+              <TextInput
+                style={styles.noteInput}
+                value={note}
+                onChangeText={setNote}
+                multiline
+                placeholder="Note (optional)"
+                placeholderTextColor={colors.textSecondary}
+                textAlignVertical="top"
+              />
+            </Animated.View>
+          </ScrollView>
+
+          <View style={[styles.footer, { paddingBottom: scrollBottom }]}>
+            <ScaleChip
+              style={[styles.saveBtn, saving && styles.btnDisabled]}
+              onPress={save}
+              disabled={saving || saveSuccess}
+              accessibilityRole="button"
             >
-              <Text style={styles.deleteBtnText}>Delete entry</Text>
-            </Pressable>
-          ) : null}
-        </ScrollView>
+              <Animated.View style={[styles.saveBtnInner, saveBtnBgStyle]}>
+                {saving && !saveSuccess ? (
+                  <ActivityIndicator color="#fff" />
+                ) : saveSuccess ? (
+                  <MaterialCommunityIcons name="check" size={26} color="#fff" />
+                ) : (
+                  <Text style={styles.saveBtnText}>{saveLabel}</Text>
+                )}
+              </Animated.View>
+            </ScaleChip>
+          </View>
+        </>
       )}
+
+      <EntryDatePickerSheet
+        visible={datePickerOpen}
+        valueYmd={entryDateYmd}
+        onClose={() => setDatePickerOpen(false)}
+        onChangeYmd={applyEntryDateYmd}
+      />
+
+      <NewCategorySheet
+        visible={categorySheetOpen}
+        kind={kind}
+        onClose={() => setCategorySheetOpen(false)}
+        onCreated={onCategoryCreated}
+      />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  tabs: {
+  header: {
     flexDirection: "row",
-    marginHorizontal: 20,
-    backgroundColor: "#e8ecef",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 8,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
     alignItems: "center",
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    minHeight: 48,
   },
-  tabActive: { backgroundColor: "#fff" },
-  tabText: { fontSize: 16, fontWeight: "600", color: colors.textSecondary },
-  tabTextActive: { color: colors.primary },
+  headerBtn: {
+    width: 44,
+    alignItems: "flex-start",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 17,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  headerRight: {
+    maxWidth: "42%",
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  deleteLink: {
+    color: colors.expense,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  dateChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: colors.card,
+    maxWidth: "100%",
+  },
+  dateChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
   loader: { flex: 1, justifyContent: "center", alignItems: "center" },
-  form: { padding: 20, gap: 6 },
-  label: {
+  scroll: { paddingHorizontal: 20, paddingTop: 4 },
+  amountBlock: { alignItems: "center", marginBottom: 28 },
+  amountLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    marginBottom: 6,
+  },
+  amountDisplay: {
+    fontSize: 44,
+    fontWeight: "500",
+    letterSpacing: -0.5,
+    textAlign: "center",
+  },
+  amountInput: {
+    position: "absolute",
+    opacity: 0,
+    width: "100%",
+    height: 52,
+    fontSize: 44,
+  },
+  amountHint: {
+    marginTop: 6,
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.expense,
+  },
+  quickRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 16,
+  },
+  quickChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.card,
+  },
+  quickChipText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#444",
-    marginTop: 8,
+    color: colors.text,
   },
-  input: {
+  fieldBlock: { marginBottom: 20 },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    marginBottom: 8,
+  },
+  titleInput: {
+    fontSize: 20,
+    fontWeight: "500",
+    color: colors.text,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  chipRow: { gap: 8, paddingRight: 8 },
+  choiceChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     borderWidth: 1,
-    borderColor: "#d0d5dd",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 18,
-    backgroundColor: "#fff",
+    borderColor: colors.border,
+    borderRadius: 22,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: colors.card,
   },
-  amountInput: { fontSize: 28, fontWeight: "700" },
-  noteInput: { minHeight: 72, textAlignVertical: "top" },
-  saveBtn: {
-    marginTop: 20,
-    backgroundColor: colors.primary,
+  choiceChipText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  payRow: { flexDirection: "row", gap: 8 },
+  payChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 14,
+    paddingVertical: 12,
+    backgroundColor: colors.card,
+  },
+  payChipText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  noteLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
+  noteLinkText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  noteWrap: { overflow: "hidden" },
+  noteInput: {
+    minHeight: NOTE_EXPANDED_HEIGHT,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    color: colors.text,
+    backgroundColor: colors.card,
+  },
+  footer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    backgroundColor: colors.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderLight,
+  },
+  editDateRow: {
+    alignItems: "flex-end",
+    paddingHorizontal: 20,
+    marginBottom: 4,
+  },
+  saveBtn: {
+    borderRadius: 16,
+    overflow: "hidden",
+  },
+  saveBtnInner: {
+    borderRadius: 16,
     paddingVertical: 18,
     alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
   },
   btnDisabled: { opacity: 0.7 },
-  saveBtnText: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  deleteBtn: {
-    marginTop: 12,
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderColor: colors.expenseBorder,
-    backgroundColor: "#fff",
-  },
-  deleteBtnText: {
-    color: colors.expense,
+  saveBtnText: {
+    color: "#fff",
     fontSize: 17,
     fontWeight: "700",
   },

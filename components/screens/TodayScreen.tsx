@@ -1,15 +1,16 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 
 import { getRangeForDayOffset } from "../../lib/dates";
 import { formatMoney } from "../../lib/format";
@@ -38,8 +39,18 @@ import type {
   ShopPhase,
 } from "../../lib/types";
 import { useFeedback } from "../feedback/FeedbackProvider";
+import { AnimatedTransactionRow } from "../animations/AnimatedTransactionRow";
+import { DashboardSkeleton } from "../animations/DashboardSkeleton";
+import { DateSwitcher } from "../animations/DateSwitcher";
+import { EmptyDayIllustration } from "../animations/EmptyDayIllustration";
+import { RefreshSpinner } from "../animations/RefreshSpinner";
+import { RotateOnPress } from "../animations/RotateOnPress";
+import { StaggerIn } from "../animations/StaggerIn";
+import {
+  markDashboardEntrancePlayed,
+  shouldPlayDashboardEntrance,
+} from "../animations/dashboardEntrance";
 import { CashBankCards } from "../today/CashBankCards";
-import { DashboardTransactionCard } from "../today/DashboardTransactionCard";
 import { ExpenseBreakdownSection } from "../today/ExpenseBreakdownSection";
 import { NetTodayStrip } from "../today/NetTodayStrip";
 import { TotalsRow } from "../today/TotalsRow";
@@ -49,6 +60,9 @@ const TX_PAGE_SIZE = 5;
 type Props = {
   userId: string;
   refreshKey: number;
+  dayOffset: number;
+  onDayOffsetChange: (offset: number) => void;
+  onAddEntry?: (kind: EntryKind) => void;
   onOpenReports: () => void;
   onOpenSettings: () => void;
   onEditEntry: (kind: EntryKind, id: string) => void;
@@ -59,6 +73,9 @@ type Props = {
 export function TodayScreen({
   userId,
   refreshKey,
+  dayOffset,
+  onDayOffsetChange,
+  onAddEntry,
   onOpenReports,
   onOpenSettings,
   onEditEntry,
@@ -67,7 +84,9 @@ export function TodayScreen({
 }: Props) {
   const feedback = useFeedback();
   const { top, scrollBottom } = useSafeLayout();
-  const [dayOffset, setDayOffset] = useState(0);
+  const [dateDirection, setDateDirection] = useState<
+    "forward" | "back" | "none"
+  >("none");
   const [rows, setRows] = useState<DayTransactionRow[]>([]);
   const [breakdown, setBreakdown] = useState<ExpenseCategoryRow[]>([]);
   const [ledger, setLedger] = useState<CashBankLedger>({
@@ -85,6 +104,9 @@ export function TodayScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [txVisibleCount, setTxVisibleCount] = useState(TX_PAGE_SIZE);
+  const [playEntrance] = useState(() => shouldPlayDashboardEntrance());
+  const knownTxKeys = useRef(new Set<string>());
+  const [newTxKeys, setNewTxKeys] = useState<Set<string>>(new Set());
 
   const range = useMemo(() => getRangeForDayOffset(dayOffset), [dayOffset]);
   const showDay =
@@ -95,6 +117,12 @@ export function TodayScreen({
           month: "short",
         }).format(new Date())
       : range.label;
+
+  useEffect(() => {
+    if (!playEntrance) return;
+    const t = setTimeout(() => markDashboardEntrancePlayed(), 1600);
+    return () => clearTimeout(t);
+  }, [playEntrance]);
 
   const load = useCallback(async () => {
     const r = getRangeForDayOffset(dayOffset);
@@ -116,6 +144,20 @@ export function TodayScreen({
     setNet(totalSales - totals.expensesTotal);
     setShopPhase(settings?.shop_phase === "open" ? "open" : "pre_opening");
   }, [dayOffset]);
+
+  useEffect(() => {
+    const added = new Set<string>();
+    const next = new Set<string>();
+    for (const row of rows) {
+      const key = `${row.kind}-${row.id}`;
+      if (!knownTxKeys.current.has(key) && knownTxKeys.current.size > 0) {
+        added.add(key);
+      }
+      next.add(key);
+    }
+    knownTxKeys.current = next;
+    if (added.size > 0) setNewTxKeys(added);
+  }, [rows]);
 
   useEffect(() => {
     setLoading(true);
@@ -147,6 +189,24 @@ export function TodayScreen({
     }
   };
 
+  const changeDay = useCallback(
+    (delta: number) => {
+      const next = Math.min(0, dayOffset + delta);
+      if (next === dayOffset) return;
+      setDateDirection(delta > 0 ? "forward" : "back");
+      onDayOffsetChange(next);
+    },
+    [dayOffset, onDayOffsetChange]
+  );
+
+  const panGesture = Gesture.Pan()
+    .activeOffsetX([-28, 28])
+    .failOffsetY([-18, 18])
+    .onEnd((e) => {
+      if (e.translationX < -48) changeDay(1);
+      else if (e.translationX > 48) changeDay(-1);
+    });
+
   const preOpening = shopPhase === "pre_opening";
   const setupFocus = preOpening && salesTotal === 0;
 
@@ -173,6 +233,84 @@ export function TodayScreen({
     return `'${item.title}' ${signed} will be removed from today's total.`;
   }
 
+  function editTransaction(item: DayTransactionRow) {
+    if (item.kind === "sale") {
+      onEditSale(item.id);
+      return;
+    }
+    const kind: EntryKind = item.kind === "expense" ? "expense" : "income";
+    onEditEntry(kind, item.id);
+  }
+
+  function deleteTransaction(item: DayTransactionRow) {
+    if (item.kind === "sale") {
+      feedback.confirmDelete({
+        title: "Delete this sale?",
+        message: `${formatMoney(item.amount)} will be removed from today's total.`,
+        onConfirm: async () => {
+          try {
+            await deleteSale(item.id);
+            await load();
+            onDataChanged();
+            feedback.success("Sale deleted");
+          } catch (e) {
+            feedback.error(
+              "Couldn't delete",
+              e instanceof Error ? e.message : "Could not delete."
+            );
+          }
+        },
+      });
+      return;
+    }
+
+    const kind: EntryKind = item.kind === "expense" ? "expense" : "income";
+    feedback.confirmDelete({
+      title:
+        kind === "expense"
+          ? "Delete this expense?"
+          : "Delete this income?",
+      message: entryDeleteCopy(item),
+      onConfirm: async () => {
+        try {
+          const record =
+            kind === "expense"
+              ? await getExpenseEntry(item.id)
+              : await getManualIncomeEntry(item.id);
+          if (kind === "expense") {
+            await deleteExpense(item.id);
+          } else {
+            await deleteManualIncome(item.id);
+          }
+          await load();
+          onDataChanged();
+          feedback.undo(
+            kind === "expense" ? "Expense deleted" : "Income deleted",
+            async () => {
+              await createManualEntry(kind, userId, {
+                title: record.title,
+                amount: record.amount,
+                categoryId: record.category_id,
+                paymentMethodId: record.payment_method_id,
+                note: record.description,
+              });
+              await load();
+              onDataChanged();
+              feedback.success(
+                kind === "expense" ? "Expense restored" : "Income restored"
+              );
+            }
+          );
+        } catch (e) {
+          feedback.error(
+            "Couldn't delete",
+            e instanceof Error ? e.message : "Could not delete."
+          );
+        }
+      },
+    });
+  }
+
   function openTransactionActions(item: DayTransactionRow) {
     if (item.kind === "sale") {
       feedback.choose({
@@ -183,24 +321,7 @@ export function TodayScreen({
           {
             label: "Delete",
             destructive: true,
-            onPress: () =>
-              feedback.confirmDelete({
-                title: "Delete this sale?",
-                message: `${formatMoney(item.amount)} will be removed from today's total.`,
-                onConfirm: async () => {
-                  try {
-                    await deleteSale(item.id);
-                    await load();
-                    onDataChanged();
-                    feedback.success("Sale deleted");
-                  } catch (e) {
-                    feedback.error(
-                      "Couldn't delete",
-                      e instanceof Error ? e.message : "Could not delete."
-                    );
-                  }
-                },
-              }),
+            onPress: () => deleteTransaction(item),
           },
         ],
       });
@@ -216,181 +337,153 @@ export function TodayScreen({
         {
           label: "Delete",
           destructive: true,
-          onPress: () =>
-            feedback.confirmDelete({
-              title:
-                kind === "expense"
-                  ? "Delete this expense?"
-                  : "Delete this income?",
-              message: entryDeleteCopy(item),
-              onConfirm: async () => {
-                try {
-                  const record =
-                    kind === "expense"
-                      ? await getExpenseEntry(item.id)
-                      : await getManualIncomeEntry(item.id);
-                  if (kind === "expense") {
-                    await deleteExpense(item.id);
-                  } else {
-                    await deleteManualIncome(item.id);
-                  }
-                  await load();
-                  onDataChanged();
-                  feedback.undo(
-                    kind === "expense" ? "Expense deleted" : "Income deleted",
-                    async () => {
-                      await createManualEntry(kind, userId, {
-                        title: record.title,
-                        amount: record.amount,
-                        categoryId: record.category_id,
-                        paymentMethodId: record.payment_method_id,
-                        note: record.description,
-                      });
-                      await load();
-                      onDataChanged();
-                      feedback.success(
-                        kind === "expense"
-                          ? "Expense restored"
-                          : "Income restored"
-                      );
-                    }
-                  );
-                } catch (e) {
-                  feedback.error(
-                    "Couldn't delete",
-                    e instanceof Error ? e.message : "Could not delete."
-                  );
-                }
-              },
-            }),
+          onPress: () => deleteTransaction(item),
         },
       ],
     });
   }
 
-  return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: top + 8 }]}>
-        <View style={styles.headerBrand}>
-          <Image
-            source={require("../../assets/header-icon.png")}
-            style={styles.headerBrandIcon}
-            accessibilityLabel="App logo"
-          />
-        </View>
-        <View style={styles.headerCenter}>
-          <Pressable
-            onPress={() => setDayOffset((d) => d - 1)}
-            hitSlop={8}
-            style={styles.dateChevron}
-          >
+  const listHeader = (
+    <>
+      <RefreshSpinner refreshing={refreshing} />
+      <StaggerIn index={0} animate={playEntrance}>
+        <NetTodayStrip
+          label={netLabel}
+          net={net}
+          badgeText={badgeText}
+          setupFocus={setupFocus}
+          expenseOut={expenseOut}
+          playEntrance={playEntrance}
+          numberDelay={0}
+        />
+      </StaggerIn>
+
+      <StaggerIn index={1} animate={playEntrance}>
+        <TotalsRow
+          salesTotal={salesTotal}
+          expenseTotal={expenseOut}
+          onPressExpense={
+            onAddEntry ? () => onAddEntry("expense") : undefined
+          }
+        />
+      </StaggerIn>
+
+      <StaggerIn index={2} animate={playEntrance}>
+        <CashBankCards ledger={ledger} />
+      </StaggerIn>
+
+      <StaggerIn index={3} animate={playEntrance}>
+        <ExpenseBreakdownSection
+          breakdown={breakdown}
+          onPressMore={onOpenReports}
+          fillKey={`${dayOffset}-${breakdown.map((b) => b.name).join(",")}`}
+        />
+      </StaggerIn>
+
+      <StaggerIn index={4} animate={playEntrance}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons
-              name="chevron-left"
+              name="format-list-bulleted"
               size={22}
-              color={colors.textSecondary}
+              color={colors.primary}
             />
-          </Pressable>
-          <Text style={styles.dateText}>{showDay}</Text>
+            <Text style={styles.sectionTitle}>
+              Transactions ({rows.length})
+            </Text>
+          </View>
           <Pressable
-            onPress={() => setDayOffset((d) => Math.min(0, d + 1))}
+            style={styles.seeAllBtn}
+            onPress={onOpenReports}
             hitSlop={8}
-            style={styles.dateChevron}
-            disabled={dayOffset >= 0}
           >
+            <Text style={styles.seeAll}>See all</Text>
             <MaterialCommunityIcons
               name="chevron-right"
-              size={22}
-              color={dayOffset >= 0 ? colors.border : colors.textSecondary}
+              size={18}
+              color={colors.link}
             />
           </Pressable>
         </View>
-        <Pressable style={styles.iconBtn} onPress={onOpenSettings} hitSlop={8}>
-          <MaterialCommunityIcons name="cog-outline" size={22} color={colors.text} />
-        </Pressable>
-      </View>
+      </StaggerIn>
+    </>
+  );
 
-      {loading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} color={colors.primary} />
-      ) : (
-        <FlatList
-          data={visibleRows}
-          keyExtractor={(item) => `${item.kind}-${item.id}`}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} />
-          }
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingBottom: scrollBottom },
-            rows.length === 0 && styles.scrollEmpty,
-          ]}
-          onEndReached={loadMoreTransactions}
-          onEndReachedThreshold={0.35}
-          ListHeaderComponent={
-            <>
-              <NetTodayStrip
-                label={netLabel}
-                net={net}
-                badgeText={badgeText}
-                setupFocus={setupFocus}
-                expenseOut={expenseOut}
-              />
-
-              <TotalsRow salesTotal={salesTotal} expenseTotal={expenseOut} />
-
-              <CashBankCards ledger={ledger} />
-
-              <ExpenseBreakdownSection
-                breakdown={breakdown}
-                onPressMore={onOpenReports}
-              />
-
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleRow}>
-                  <MaterialCommunityIcons
-                    name="format-list-bulleted"
-                    size={22}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.sectionTitle}>
-                    Transactions ({rows.length})
-                  </Text>
-                </View>
-                <Pressable
-                  style={styles.seeAllBtn}
-                  onPress={onOpenReports}
-                  hitSlop={8}
-                >
-                  <Text style={styles.seeAll}>See all</Text>
-                  <MaterialCommunityIcons
-                    name="chevron-right"
-                    size={18}
-                    color={colors.link}
-                  />
-                </Pressable>
-              </View>
-            </>
-          }
-          ListEmptyComponent={
-            <Text style={styles.empty}>No transactions for this day.</Text>
-          }
-          ListFooterComponent={
-            hasMoreTx ? (
-              <ActivityIndicator
-                style={styles.txLoader}
-                color={colors.primary}
-              />
-            ) : undefined
-          }
-          renderItem={({ item }) => (
-            <DashboardTransactionCard
-              item={item}
-              onLongPress={() => openTransactionActions(item)}
+  return (
+    <GestureDetector gesture={panGesture}>
+      <View style={styles.screen}>
+        <View style={[styles.header, { paddingTop: top + 8 }]}>
+          <View style={styles.headerBrand}>
+            <Image
+              source={require("../../assets/header-icon.png")}
+              style={styles.headerBrandIcon}
+              accessibilityLabel="App logo"
             />
-          )}
-        />
-      )}
-    </View>
+          </View>
+          <DateSwitcher
+            label={showDay}
+            direction={dateDirection}
+            onPrev={() => changeDay(-1)}
+            onNext={() => changeDay(1)}
+            canGoNext={dayOffset < 0}
+          />
+          <RotateOnPress
+            style={styles.iconBtn}
+            onPress={onOpenSettings}
+            hitSlop={8}
+          >
+            <MaterialCommunityIcons
+              name="cog-outline"
+              size={22}
+              color={colors.text}
+            />
+          </RotateOnPress>
+        </View>
+
+        {loading ? (
+          <DashboardSkeleton />
+        ) : (
+          <Animated.FlatList
+            data={visibleRows}
+            keyExtractor={(item) => `${item.kind}-${item.id}`}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+            }
+            contentContainerStyle={[
+              styles.scroll,
+              { paddingBottom: scrollBottom },
+              rows.length === 0 && styles.scrollEmpty,
+            ]}
+            onEndReached={loadMoreTransactions}
+            onEndReachedThreshold={0.35}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={<EmptyDayIllustration />}
+            ListFooterComponent={
+              hasMoreTx ? (
+                <ActivityIndicator
+                  style={styles.txLoader}
+                  color={colors.primary}
+                />
+              ) : undefined
+            }
+            renderItem={({ item, index }) => {
+              const key = `${item.kind}-${item.id}`;
+              return (
+                <AnimatedTransactionRow
+                  item={item}
+                  index={index}
+                  isNew={newTxKeys.has(key)}
+                  onEdit={() => editTransaction(item)}
+                  onDelete={() => deleteTransaction(item)}
+                  onLongPress={() => openTransactionActions(item)}
+                />
+              );
+            }}
+          />
+        )}
+      </View>
+    </GestureDetector>
   );
 }
 
@@ -424,21 +517,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderLight,
   },
-  headerCenter: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  dateChevron: { padding: 2 },
-  dateText: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: colors.text,
-    minWidth: 64,
-    textAlign: "center",
-  },
   scroll: { paddingHorizontal: 20 },
   scrollEmpty: { flexGrow: 1 },
   txLoader: { marginVertical: 16 },
@@ -470,11 +548,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: colors.link,
-  },
-  empty: {
-    textAlign: "center",
-    color: colors.textSecondary,
-    marginVertical: 24,
-    fontSize: 15,
   },
 });

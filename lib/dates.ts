@@ -14,13 +14,13 @@ function shopYmd(date = new Date()): string {
   }).format(date);
 }
 
-function boundsForYmd(ymd: string): { from: string; to: string } {
+export function boundsForYmd(ymd: string): { from: string; to: string } {
   const from = new Date(`${ymd}T00:00:00+05:30`).toISOString();
   const to = new Date(`${ymd}T23:59:59.999+05:30`).toISOString();
   return { from, to };
 }
 
-function addDaysYmd(ymd: string, delta: number): string {
+export function addDaysYmd(ymd: string, delta: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
   const utc = new Date(Date.UTC(y, m - 1, d + delta));
   return utc.toISOString().slice(0, 10);

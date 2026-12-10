@@ -1,38 +1,32 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
-import {
-  Animated,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useEffect, type ComponentProps } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  ZoomIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 
+import { TAB_FAB_OVERHANG, FLOATING_TAB_BAR_HEIGHT } from "../lib/safe-layout";
 import { colors, radius } from "../lib/theme";
 
 export type TabBarKey = "today" | "add" | "report";
 
-type TabDef = {
-  key: TabBarKey;
+type SideTabDef = {
+  key: Exclude<TabBarKey, "add">;
   label: string;
   icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
   iconActive: ComponentProps<typeof MaterialCommunityIcons>["name"];
 };
 
-const TABS: TabDef[] = [
+const SIDE_TABS: SideTabDef[] = [
   {
     key: "today",
     label: "Today",
     icon: "home-outline",
     iconActive: "home",
-  },
-  {
-    key: "add",
-    label: "Add",
-    icon: "plus-circle-outline",
-    iconActive: "plus-circle",
   },
   {
     key: "report",
@@ -48,61 +42,133 @@ type Props = {
   onPress: (key: TabBarKey) => void;
 };
 
-export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
-  const [barWidth, setBarWidth] = useState(0);
-  const highlightX = useRef(new Animated.Value(0)).current;
-  const activeIndex = active ? TABS.findIndex((t) => t.key === active) : -1;
-  const tabWidth = barWidth > 0 ? barWidth / TABS.length : 0;
+const FAB_SIZE = 58;
+const FAB_RING = 5;
+const BAR_HEIGHT = FLOATING_TAB_BAR_HEIGHT;
+
+function TabIcon({
+  isActive,
+  item,
+}: {
+  isActive: boolean;
+  item: SideTabDef;
+}) {
+  const scale = useSharedValue(1);
 
   useEffect(() => {
-    if (activeIndex < 0 || tabWidth <= 0) return;
-    Animated.spring(highlightX, {
-      toValue: activeIndex * tabWidth,
-      useNativeDriver: true,
-      friction: 9,
-      tension: 80,
-    }).start();
-  }, [activeIndex, highlightX, tabWidth]);
+    if (!isActive) {
+      scale.value = 1;
+      return;
+    }
+    scale.value = 0.82;
+    scale.value = withSpring(1, { damping: 10, stiffness: 260 });
+  }, [isActive, scale]);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View style={style}>
+      <MaterialCommunityIcons
+        name={isActive ? item.iconActive : item.icon}
+        size={22}
+        color={isActive ? colors.primary : colors.textSecondary}
+      />
+    </Animated.View>
+  );
+}
+
+function SideTab({
+  item,
+  isActive,
+  onPress,
+}: {
+  item: SideTabDef;
+  isActive: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={styles.sideTab}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isActive }}
+    >
+      <TabIcon isActive={isActive} item={item} />
+      <Text style={[styles.label, isActive && styles.labelActive]}>
+        {item.label}
+      </Text>
+      <View style={styles.dotSlot}>
+        {isActive ? (
+          <Animated.View
+            entering={ZoomIn.springify().damping(14)}
+            style={styles.dot}
+          />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
+  const addRotation = useSharedValue(0);
+  const fabScale = useSharedValue(1);
+  const addActive = active === "add";
+
+  const addIconStyle = useAnimatedStyle(() => ({
+    transform: [
+      { rotate: `${addRotation.value}deg` },
+      { scale: fabScale.value },
+    ],
+  }));
+
+  const handleAddPress = () => {
+    addRotation.value = withSpring(addRotation.value + 90, {
+      damping: 14,
+      stiffness: 180,
+    });
+    fabScale.value = 0.92;
+    fabScale.value = withSpring(1, { damping: 11, stiffness: 280 });
+    onPress("add");
+  };
 
   const shell = (
-    <View
-      style={styles.inner}
-      onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
-    >
-      {activeIndex >= 0 && tabWidth > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.highlight,
-            {
-              width: tabWidth - 8,
-              marginLeft: 4,
-              transform: [{ translateX: highlightX }],
-            },
-          ]}
-        />
-      ) : null}
-      {TABS.map((item) => {
-        const isActive = active === item.key;
-        return (
-          <Pressable
-            key={item.key}
-            style={styles.tab}
-            onPress={() => onPress(item.key)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
+    <View style={styles.inner}>
+      <SideTab
+        item={SIDE_TABS[0]}
+        isActive={active === "today"}
+        onPress={() => onPress("today")}
+      />
+
+      <View style={styles.centerCol}>
+        <Pressable
+          onPress={handleAddPress}
+          accessibilityRole="button"
+          accessibilityLabel="Add transaction"
+          accessibilityState={{ selected: addActive }}
+          style={styles.fabPress}
+        >
+          <Animated.View
+            style={[
+              styles.fab,
+              addActive && styles.fabActive,
+              addIconStyle,
+            ]}
           >
-            <MaterialCommunityIcons
-              name={isActive ? item.iconActive : item.icon}
-              size={22}
-              color={isActive ? colors.primary : colors.textSecondary}
-            />
-            <Text style={[styles.label, isActive && styles.labelActive]}>
-              {item.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+            <MaterialCommunityIcons name="plus" size={26} color="#ffffff" />
+          </Animated.View>
+        </Pressable>
+        <Text style={[styles.centerLabel, addActive && styles.labelActive]}>
+          Add
+        </Text>
+      </View>
+
+      <SideTab
+        item={SIDE_TABS[1]}
+        isActive={active === "report"}
+        onPress={() => onPress("report")}
+      />
     </View>
   );
 
@@ -131,52 +197,92 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 0,
+    overflow: "visible",
   },
   bar: {
-    borderRadius: radius.pill,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.85)",
+    borderRadius: radius.hero,
+    overflow: "visible",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     shadowColor: "#101828",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
     elevation: 12,
   },
   barFallback: {
-    backgroundColor: "rgba(255,255,255,0.92)",
+    backgroundColor: colors.card,
   },
   barOverlay: {
-    backgroundColor: "rgba(255,255,255,0.55)",
+    backgroundColor: "rgba(255,255,255, 0.88)",
+    borderRadius: radius.hero,
+    overflow: "visible",
   },
   inner: {
     flexDirection: "row",
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    minHeight: 64,
-    alignItems: "stretch",
+    height: BAR_HEIGHT,
+    alignItems: "flex-end",
+    paddingBottom: 10,
+    overflow: "visible",
   },
-  highlight: {
-    position: "absolute",
-    top: 6,
-    bottom: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.tabActiveBg,
-  },
-  tab: {
+  sideTab: {
     flex: 1,
     alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 3,
+    paddingHorizontal: 4,
+  },
+  centerCol: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 3,
+    overflow: "visible",
+  },
+  fabPress: {
+    marginTop: -TAB_FAB_OVERHANG,
+  },
+  fab: {
+    width: FAB_SIZE,
+    height: FAB_SIZE,
+    borderRadius: FAB_SIZE / 2,
+    backgroundColor: colors.primary,
+    alignItems: "center",
     justifyContent: "center",
-    gap: 2,
-    minHeight: 44,
-    paddingVertical: 4,
+    borderWidth: FAB_RING,
+    borderColor: colors.bg,
+    shadowColor: colors.primaryDark,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  fabActive: {
+    backgroundColor: colors.primaryDark,
+  },
+  centerLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.textSecondary,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.textSecondary,
   },
   labelActive: {
     color: colors.primary,
+    fontWeight: "700",
+  },
+  dotSlot: {
+    height: 5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: colors.primary,
   },
 });

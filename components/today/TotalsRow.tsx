@@ -1,15 +1,24 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 
-import { formatMoney } from "../../lib/format";
 import { colors, dashboard, radius } from "../../lib/theme";
+import { AnimatedNumber } from "../animations/AnimatedNumber";
+import { GrowBars } from "../animations/GrowBars";
+import { Nudge } from "../animations/Nudge";
+import { PressableScale } from "../animations/PressableScale";
+import { SlideIn } from "../animations/SlideIn";
 
 type Props = {
   salesTotal: number;
   expenseTotal: number;
+  onPressExpense?: () => void;
 };
 
-export function TotalsRow({ salesTotal, expenseTotal }: Props) {
+export function TotalsRow({
+  salesTotal,
+  expenseTotal,
+  onPressExpense,
+}: Props) {
   return (
     <View style={styles.row}>
       <TotalCard
@@ -17,14 +26,17 @@ export function TotalsRow({ salesTotal, expenseTotal }: Props) {
         amount={salesTotal}
         variant="sales"
         icon="arrow-top-right"
-        watermark="chart-bar"
+        watermark="chart"
+        amountDelay={100}
       />
       <TotalCard
         label="Total expense"
         amount={expenseTotal}
         variant="expense"
         icon="arrow-bottom-left"
-        watermark="cart-outline"
+        watermark="cart"
+        amountDelay={150}
+        onPress={onPressExpense}
       />
     </View>
   );
@@ -36,12 +48,16 @@ function TotalCard({
   variant,
   icon,
   watermark,
+  amountDelay,
+  onPress,
 }: {
   label: string;
   amount: number;
   variant: "sales" | "expense";
   icon: "arrow-top-right" | "arrow-bottom-left";
-  watermark: "chart-bar" | "cart-outline";
+  watermark: "chart" | "cart";
+  amountDelay: number;
+  onPress?: () => void;
 }) {
   const isSales = variant === "sales";
   const bg = isSales ? dashboard.salesCardBg : dashboard.expenseCardBg;
@@ -49,19 +65,37 @@ function TotalCard({
   const iconTint = isSales ? colors.incomeMuted : colors.expenseMuted;
 
   return (
-    <View style={[styles.card, { backgroundColor: bg }]}>
-      <MaterialCommunityIcons
-        name={watermark}
-        size={72}
-        color={`${accent}22`}
-        style={styles.watermark}
-      />
-      <View style={[styles.iconWrap, { backgroundColor: iconTint }]}>
+    <PressableScale
+      style={[styles.card, { backgroundColor: bg }]}
+      onPress={onPress}
+    >
+      {watermark === "chart" ? (
+        <View style={styles.watermark}>
+          <GrowBars color={`${accent}44`} />
+        </View>
+      ) : (
+        <SlideIn style={styles.watermark}>
+          <MaterialCommunityIcons
+            name="cart-outline"
+            size={72}
+            color={`${accent}22`}
+          />
+        </SlideIn>
+      )}
+      <Nudge
+        direction={isSales ? "up-right" : "down-left"}
+        style={[styles.iconWrap, { backgroundColor: iconTint }]}
+      >
         <MaterialCommunityIcons name={icon} size={15} color={accent} />
-      </View>
+      </Nudge>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.amount}>{formatMoney(amount)}</Text>
-    </View>
+      <AnimatedNumber
+        value={amount}
+        duration={800}
+        delay={amountDelay}
+        style={styles.amount}
+      />
+    </PressableScale>
   );
 }
 
@@ -83,8 +117,8 @@ const styles = StyleSheet.create({
   },
   watermark: {
     position: "absolute",
-    right: -8,
-    bottom: -12,
+    right: -2,
+    bottom: -4,
   },
   iconWrap: {
     width: 30,

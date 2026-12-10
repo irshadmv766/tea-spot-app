@@ -1,9 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 
-import { formatBalance } from "../../lib/format";
 import { colors, dashboard, radius } from "../../lib/theme";
 import type { CashBankLedger } from "../../lib/types";
+import { AnimatedNumber } from "../animations/AnimatedNumber";
+import { FadeInRows } from "../animations/FadeInRows";
+import { FloatLoop } from "../animations/FloatLoop";
+import { Nudge } from "../animations/Nudge";
+import { PressableScale } from "../animations/PressableScale";
+import { PulseScale } from "../animations/PulseScale";
 
 type Props = {
   ledger: CashBankLedger;
@@ -21,6 +26,8 @@ export function CashBankCards({ ledger }: Props) {
         outAmount={ledger.dayCashOut}
         tintBg={dashboard.cashCardBg}
         tintIcon={dashboard.cashAccent}
+        balanceDelay={200}
+        floatWatermark
       />
       <LedgerCard
         title="In bank"
@@ -31,6 +38,8 @@ export function CashBankCards({ ledger }: Props) {
         outAmount={ledger.dayBankOut}
         tintBg={dashboard.bankCardBg}
         tintIcon={dashboard.bankAccent}
+        balanceDelay={200}
+        pulseIcon
       />
     </View>
   );
@@ -45,6 +54,9 @@ function LedgerCard({
   outAmount,
   tintBg,
   tintIcon,
+  balanceDelay,
+  floatWatermark,
+  pulseIcon,
 }: {
   title: string;
   icon: "wallet-outline" | "bank-outline";
@@ -54,43 +66,81 @@ function LedgerCard({
   outAmount: number;
   tintBg: string;
   tintIcon: string;
+  balanceDelay: number;
+  floatWatermark?: boolean;
+  pulseIcon?: boolean;
 }) {
+  const WatermarkIcon = (
+    <MaterialCommunityIcons
+      name={watermark}
+      size={64}
+      color={`${tintIcon}28`}
+    />
+  );
+
   return (
-    <View style={[styles.card, { backgroundColor: tintBg }]}>
-      <MaterialCommunityIcons
-        name={watermark}
-        size={64}
-        color={`${tintIcon}28`}
-        style={styles.watermark}
-      />
+    <PressableScale style={[styles.card, { backgroundColor: tintBg }]}>
+      <View style={styles.watermark}>
+        {floatWatermark ? (
+          <FloatLoop>{WatermarkIcon}</FloatLoop>
+        ) : pulseIcon ? (
+          <PulseScale>{WatermarkIcon}</PulseScale>
+        ) : (
+          WatermarkIcon
+        )}
+      </View>
       <View style={styles.head}>
         <MaterialCommunityIcons name={icon} size={18} color={tintIcon} />
         <Text style={styles.title}>{title}</Text>
       </View>
-      <Text style={styles.balance}>{formatBalance(balance)}</Text>
-      <View style={styles.flow}>
+      <AnimatedNumber
+        value={balance}
+        decimals={0}
+        duration={800}
+        delay={balanceDelay}
+        style={styles.balance}
+      />
+      <FadeInRows style={styles.flow} delayMs={550}>
         <View style={styles.flowRow}>
-          <MaterialCommunityIcons
-            name="arrow-up-bold"
-            size={14}
-            color={colors.income}
-          />
-          <Text style={[styles.flowIn, { color: colors.income }]}>
-            {formatBalance(inAmount)} in
-          </Text>
+          <Nudge direction="up">
+            <MaterialCommunityIcons
+              name="arrow-up-bold"
+              size={14}
+              color={colors.income}
+            />
+          </Nudge>
+          <View style={styles.flowTextRow}>
+            <FlowAmount value={inAmount} color={colors.income} />
+            <Text style={[styles.flowIn, { color: colors.income }]}> in</Text>
+          </View>
         </View>
         <View style={styles.flowRow}>
-          <MaterialCommunityIcons
-            name="arrow-down-bold"
-            size={14}
-            color={colors.expense}
-          />
-          <Text style={[styles.flowOut, { color: colors.expense }]}>
-            {formatBalance(outAmount)} out
-          </Text>
+          <Nudge direction="down">
+            <MaterialCommunityIcons
+              name="arrow-down-bold"
+              size={14}
+              color={colors.expense}
+            />
+          </Nudge>
+          <View style={styles.flowTextRow}>
+            <FlowAmount value={outAmount} color={colors.expense} />
+            <Text style={[styles.flowOut, { color: colors.expense }]}> out</Text>
+          </View>
         </View>
-      </View>
-    </View>
+      </FadeInRows>
+    </PressableScale>
+  );
+}
+
+function FlowAmount({ value, color }: { value: number; color: string }) {
+  return (
+    <AnimatedNumber
+      value={value}
+      decimals={0}
+      duration={700}
+      delay={600}
+      style={[styles.flowAmount, { color }]}
+    />
   );
 }
 
@@ -138,6 +188,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
+  flowTextRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   flowIn: {
     fontSize: 12,
     fontWeight: "700",
@@ -145,5 +199,10 @@ const styles = StyleSheet.create({
   flowOut: {
     fontSize: 12,
     fontWeight: "700",
+  },
+  flowAmount: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.text,
   },
 });

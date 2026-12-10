@@ -19,7 +19,7 @@ export function ScreenHeader({ title, subtitle, onBack }: Props) {
         <Pressable style={styles.backBtn} onPress={onBack} hitSlop={8}>
           <MaterialCommunityIcons
             name="chevron-left"
-            size={24}
+            size={22}
             color={colors.text}
           />
         </Pressable>
@@ -39,21 +39,23 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
     paddingBottom: 12,
+    minHeight: 64,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
   },
-  backPlaceholder: { width: 40 },
+  backPlaceholder: { width: 32 },
   center: { flex: 1, alignItems: "center" },
-  title: { fontSize: 17, fontWeight: "700", color: colors.text },
-  subtitle: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+  title: {
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    color: colors.text,
+  },
+  subtitle: { fontSize: 15, color: colors.textSecondary, marginTop: 2 },
 });

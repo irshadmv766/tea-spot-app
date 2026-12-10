@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { categoryColors, colors } from "../../lib/theme";
+import { cardShadow, categoryColors, colors, radius } from "../../lib/theme";
 import type { ExpenseCategoryRow } from "../../lib/types";
 import { CategoryProgressRow } from "./CategoryProgressRow";
 import {
@@ -88,10 +88,11 @@ export function CategoryBreakdownCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
-    borderRadius: 18,
-    borderWidth: 0.5,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    padding: 18,
+    ...cardShadow,
   },
   header: {
     flexDirection: "row",

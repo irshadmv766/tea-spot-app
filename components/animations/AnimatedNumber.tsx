@@ -20,6 +20,8 @@ type Props = {
   showSign?: boolean;
   duration?: number;
   delay?: number;
+  /** Prevents TextInput from stretching to full row width (e.g. cash flow chips). */
+  inline?: boolean;
   style?: StyleProp<TextStyle>;
 };
 
@@ -30,6 +32,7 @@ export function AnimatedNumber({
   showSign = false,
   duration = 750,
   delay = 0,
+  inline = false,
   style,
 }: Props) {
   const reducedMotion = useReducedMotion();
@@ -68,7 +71,7 @@ export function AnimatedNumber({
       editable={false}
       underlineColorAndroid="transparent"
       animatedProps={animatedProps}
-      style={[styles.input, style]}
+      style={[styles.input, inline && styles.inputInline, style]}
     />
   );
 }
@@ -79,5 +82,11 @@ const styles = StyleSheet.create({
     margin: 0,
     includeFontPadding: false,
     textAlignVertical: "center",
+  },
+  inputInline: {
+    flexGrow: 0,
+    flexShrink: 0,
+    alignSelf: "center",
+    minWidth: 0,
   },
 });

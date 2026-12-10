@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, type ComponentProps } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   ZoomIn,
   useAnimatedStyle,
@@ -10,7 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { TAB_FAB_OVERHANG, FLOATING_TAB_BAR_HEIGHT } from "../lib/safe-layout";
-import { colors, radius } from "../lib/theme";
+import { cardShadow, colors, radius, softShadow } from "../lib/theme";
 
 export type TabBarKey = "today" | "add" | "report";
 
@@ -42,7 +42,7 @@ type Props = {
   onPress: (key: TabBarKey) => void;
 };
 
-const FAB_SIZE = 58;
+const FAB_SIZE = 62;
 const FAB_RING = 5;
 const BAR_HEIGHT = FLOATING_TAB_BAR_HEIGHT;
 
@@ -72,8 +72,8 @@ function TabIcon({
     <Animated.View style={style}>
       <MaterialCommunityIcons
         name={isActive ? item.iconActive : item.icon}
-        size={22}
-        color={isActive ? colors.primary : colors.textSecondary}
+        size={26}
+        color={isActive ? colors.brown : colors.text}
       />
     </Animated.View>
   );
@@ -149,18 +149,20 @@ export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
           accessibilityState={{ selected: addActive }}
           style={styles.fabPress}
         >
-          <Animated.View
-            style={[
-              styles.fab,
-              addActive && styles.fabActive,
-              addIconStyle,
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="plus"
-              size={26}
-              color={colors.onPrimary}
-            />
+          <Animated.View style={[styles.fabWrap, addIconStyle]}>
+            <LinearGradient
+              colors={["#7A3A14", "#5A2610", "#4A1F0C"]}
+              locations={[0, 0.55, 1]}
+              start={{ x: 0.35, y: 0.3 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.fab, addActive && styles.fabActive]}
+            >
+              <MaterialCommunityIcons
+                name="plus"
+                size={28}
+                color={colors.onPrimary}
+              />
+            </LinearGradient>
           </Animated.View>
         </Pressable>
         <Text style={[styles.centerLabel, addActive && styles.labelActive]}>
@@ -180,17 +182,11 @@ export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
     <View
       style={[
         styles.wrap,
-        { marginBottom: Math.max(bottomInset, 8) + 16 },
+        { marginBottom: Math.max(bottomInset, 8) + 14 },
       ]}
       pointerEvents="box-none"
     >
-      {Platform.OS === "web" ? (
-        <View style={[styles.bar, styles.barFallback]}>{shell}</View>
-      ) : (
-        <BlurView intensity={48} tint="light" style={styles.bar}>
-          <View style={styles.barOverlay}>{shell}</View>
-        </BlurView>
-      )}
+      <View style={styles.bar}>{shell}</View>
     </View>
   );
 }
@@ -198,42 +194,32 @@ export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     bottom: 0,
     overflow: "visible",
   },
   bar: {
-    borderRadius: radius.hero,
+    borderRadius: radius.tabBar,
     overflow: "visible",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    shadowColor: colors.textPrimary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 12,
-  },
-  barFallback: {
     backgroundColor: colors.card,
-  },
-  barOverlay: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.hero,
-    overflow: "visible",
+    height: BAR_HEIGHT,
+    ...cardShadow,
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
   },
   inner: {
     flexDirection: "row",
     height: BAR_HEIGHT,
-    alignItems: "flex-end",
-    paddingBottom: 10,
+    alignItems: "center",
     overflow: "visible",
   },
   sideTab: {
     flex: 1,
     alignItems: "center",
-    justifyContent: "flex-end",
+    justifyContent: "center",
     gap: 3,
+    height: "100%",
     paddingHorizontal: 4,
   },
   centerCol: {
@@ -242,51 +228,54 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: 3,
     overflow: "visible",
+    paddingBottom: 10,
   },
   fabPress: {
     marginTop: -TAB_FAB_OVERHANG,
+  },
+  fabWrap: {
+    borderRadius: FAB_SIZE / 2,
+    ...softShadow,
+    shadowColor: "#4A1F0C",
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
   },
   fab: {
     width: FAB_SIZE,
     height: FAB_SIZE,
     borderRadius: FAB_SIZE / 2,
-    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: FAB_RING,
-    borderColor: colors.bg,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 8,
+    borderColor: colors.background,
   },
   fabActive: {
-    backgroundColor: colors.primaryDark,
+    opacity: 0.95,
   },
   centerLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.text,
   },
   label: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.text,
   },
   labelActive: {
-    color: colors.primary,
+    color: colors.brown,
     fontWeight: "700",
   },
   dotSlot: {
-    height: 5,
+    height: 7,
     alignItems: "center",
     justifyContent: "center",
   },
   dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: colors.accent,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.orange,
   },
 });

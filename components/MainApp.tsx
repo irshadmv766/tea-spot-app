@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { AppState, Modal, StyleSheet, View } from "react-native";
 
 import { AnimatedSplash } from "./AnimatedSplash";
+import { AppScreenBackdrop } from "./ui/AppScreenBackdrop";
 import { cancelLaunchSplash, takeLaunchSplash } from "../lib/splash/coldStart";
 import { SplashProvider } from "../lib/splash/SplashContext";
 
 import { dateToShopYmd, getRangeForDayOffset } from "../lib/dates";
 import { useSafeLayout } from "../lib/safe-layout";
 import { supabase } from "../lib/supabase";
-import { colors } from "../lib/theme";
 import type { EntryKind } from "../lib/types";
 import {
   FloatingTabBar,
@@ -102,6 +102,7 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
   return (
     <SplashProvider showAnimatedSplash={showAnimatedSplash}>
       <View style={styles.root}>
+        <AppScreenBackdrop />
         <View style={styles.body}>
           {tab === "today" ? (
           <TodayScreen
@@ -192,6 +193,6 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1, backgroundColor: "#EFE6DA" },
   body: { flex: 1 },
 });

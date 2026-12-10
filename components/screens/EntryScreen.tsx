@@ -35,6 +35,7 @@ import {
   touchRecentCategory,
 } from "../../lib/entry-preferences";
 import { accentForKind, categoryIconForName, entryAccent } from "../../lib/entry-ui";
+import { AppScreenBackdrop } from "../ui/AppScreenBackdrop";
 import {
   createManualEntry,
   deleteExpense,
@@ -89,7 +90,7 @@ export function EntryScreen({
   onClose,
 }: Props) {
   const feedback = useFeedback();
-  const { top, scrollBottom } = useSafeLayout();
+  const { top, bottom: bottomInset } = useSafeLayout();
   const reducedMotion = useReducedMotion();
 
   const [kind, setKind] = useState<EntryKind>(initialKind);
@@ -457,11 +458,14 @@ export function EntryScreen({
   const selectedPaymentChip = chipForPaymentId(payments, paymentId);
 
   return (
-    <KeyboardAvoidingView
-      style={[shared.screen, { paddingTop: top }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
-    >
+    <View style={styles.root}>
+      <AppScreenBackdrop />
+      <KeyboardAvoidingView
+        style={[shared.screen, styles.kav, { paddingTop: top }]}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
+      >
+      <View style={styles.sheet}>
       <View style={styles.header}>
         <Pressable
           onPress={onClose}
@@ -540,11 +544,11 @@ export function EntryScreen({
           <ActivityIndicator size="large" color={accent.solid} />
         </View>
       ) : (
-        <>
           <ScrollView
+            style={styles.scrollView}
             contentContainerStyle={[
               styles.scroll,
-              { paddingBottom: scrollBottom + 88 },
+              { paddingBottom: Math.max(bottomInset, 20) + 16 },
             ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -725,9 +729,7 @@ export function EntryScreen({
                 textAlignVertical="top"
               />
             </Animated.View>
-          </ScrollView>
 
-          <View style={[styles.footer, { paddingBottom: scrollBottom }]}>
             <ScaleChip
               style={[styles.saveBtn, saving && styles.btnDisabled]}
               onPress={save}
@@ -744,13 +746,16 @@ export function EntryScreen({
                     color={colors.onPrimary}
                   />
                 ) : (
-                  <Text style={styles.saveBtnText}>{saveLabel}</Text>
+                  <Text style={styles.saveBtnText} numberOfLines={1}>
+                    {saveLabel}
+                  </Text>
                 )}
               </Animated.View>
             </ScaleChip>
-          </View>
-        </>
+          </ScrollView>
       )}
+
+      </View>
 
       <EntryDatePickerSheet
         visible={datePickerOpen}
@@ -766,16 +771,26 @@ export function EntryScreen({
         onCreated={onCategoryCreated}
       />
     </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#EFE6DA" },
+  kav: { flex: 1 },
+  sheet: {
+    flex: 1,
+    backgroundColor: "transparent",
+  },
+  scrollView: {
+    flex: 1,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    minHeight: 52,
   },
   headerBtn: {
     width: 44,
@@ -785,8 +800,9 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     textAlign: "center",
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: "700",
+    letterSpacing: -0.2,
     color: colors.text,
   },
   headerRight: {
@@ -816,8 +832,16 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.textSecondary,
   },
-  loader: { flex: 1, justifyContent: "center", alignItems: "center" },
-  scroll: { paddingHorizontal: 20, paddingTop: 4 },
+  loader: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: 200,
+  },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+  },
   amountBlock: { alignItems: "center", marginBottom: 28 },
   amountLabel: {
     fontSize: 13,
@@ -937,29 +961,20 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: colors.card,
   },
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    backgroundColor: colors.bg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderLight,
-  },
   editDateRow: {
     alignItems: "flex-end",
     paddingHorizontal: 20,
     marginBottom: 4,
   },
   saveBtn: {
-    borderRadius: 16,
+    borderRadius: 18,
     overflow: "hidden",
+    width: "100%",
+    marginTop: 28,
   },
   saveBtnInner: {
-    borderRadius: 16,
-    paddingVertical: 18,
+    borderRadius: 18,
+    paddingVertical: 17,
     alignItems: "center",
     justifyContent: "center",
     width: "100%",

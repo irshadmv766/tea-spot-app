@@ -1,5 +1,5 @@
 import type { DateRange } from "./dates";
-import { ledgerBucketFromLabels } from "./payment-bucket";
+import { ledgerBucketForRow, ledgerBucketFromLabels } from "./payment-bucket";
 import { supabase } from "./supabase";
 import type { CategoryRow } from "./types";
 import type {
@@ -132,12 +132,15 @@ export async function getCashBankLedger(
   dayRange: DateRange
 ): Promise<CashBankLedger> {
   const entrySelect =
-    "amount, payment_method:payment_methods(name), category:categories(name)";
+    "amount, payment_method_id, payment_method:payment_methods(name), category:categories(name)";
 
-  const [salesRes, incomeRes, expensesRes] = await Promise.all([
+  const [methods, salesRes, incomeRes, expensesRes] = await Promise.all([
+    loadPaymentMethods(),
     supabase
       .from("sales")
-      .select("total_amount, payment_method:payment_methods(name)")
+      .select(
+        "total_amount, payment_method_id, payment_method:payment_methods(name)"
+      )
       .gte("sale_date", dayRange.from)
       .lte("sale_date", dayRange.to),
     supabase
@@ -156,6 +159,10 @@ export async function getCashBankLedger(
   if (incomeRes.error) throw incomeRes.error;
   if (expensesRes.error) throw expensesRes.error;
 
+  const paymentNamesById = new Map(
+    methods.map((m) => [m.id, m.name] as const)
+  );
+
   let dayCashIn = 0;
   let dayBankIn = 0;
   let dayCashOut = 0;
@@ -163,16 +170,23 @@ export async function getCashBankLedger(
 
   for (const row of salesRes.data ?? []) {
     const amount = Number(row.total_amount ?? 0);
-    const bucket = ledgerBucketFromLabels(null, pickName(row.payment_method));
+    const bucket = ledgerBucketForRow(
+      null,
+      pickName(row.payment_method),
+      row.payment_method_id ?? null,
+      paymentNamesById
+    );
     if (bucket === "cash") dayCashIn += amount;
     else if (bucket === "bank") dayBankIn += amount;
   }
 
   for (const row of incomeRes.data ?? []) {
     const amount = Number(row.amount ?? 0);
-    const bucket = ledgerBucketFromLabels(
+    const bucket = ledgerBucketForRow(
       pickName(row.category),
-      pickName(row.payment_method)
+      pickName(row.payment_method),
+      row.payment_method_id ?? null,
+      paymentNamesById
     );
     if (bucket === "cash") dayCashIn += amount;
     else if (bucket === "bank") dayBankIn += amount;
@@ -180,9 +194,12 @@ export async function getCashBankLedger(
 
   for (const row of expensesRes.data ?? []) {
     const amount = Number(row.amount ?? 0);
-    const bucket = ledgerBucketFromLabels(
+    const bucket = ledgerBucketForRow(
       pickName(row.category),
-      pickName(row.payment_method)
+      pickName(row.payment_method),
+      row.payment_method_id ?? null,
+      paymentNamesById,
+      { defaultExpenseToCash: true }
     );
     if (bucket === "cash") dayCashOut += amount;
     else if (bucket === "bank") dayBankOut += amount;

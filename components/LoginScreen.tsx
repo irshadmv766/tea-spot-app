@@ -12,10 +12,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AppScreenBackdrop } from "./ui/AppScreenBackdrop";
 import { useFeedback } from "./feedback/FeedbackProvider";
 import { BRAND_NAME } from "../lib/config";
 import { supabase } from "../lib/supabase";
-import { colors, shared } from "../lib/theme";
+import { cardShadow, colors, radius, shared } from "../lib/theme";
 
 export function LoginScreen() {
   const feedback = useFeedback();
@@ -45,6 +46,7 @@ export function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
+      <AppScreenBackdrop />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "android" ? "padding" : undefined}
@@ -101,7 +103,7 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: "#EFE6DA",
   },
   flex: {
     flex: 1,
@@ -110,9 +112,10 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     padding: 24,
     gap: 8,
+    ...cardShadow,
   },
   brandRow: {
     alignItems: "center",

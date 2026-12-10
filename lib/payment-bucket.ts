@@ -23,6 +23,25 @@ export function ledgerBucketFromLabels(
   return null;
 }
 
+/** Resolve cash vs bank for ledger rows, including payment_method_id fallback. */
+export function ledgerBucketForRow(
+  categoryName: string | null,
+  paymentName: string | null,
+  paymentMethodId: string | null,
+  paymentNamesById: ReadonlyMap<string, string>,
+  options?: { defaultExpenseToCash?: boolean }
+): "cash" | "bank" | null {
+  const fromId = paymentMethodId
+    ? (paymentNamesById.get(paymentMethodId) ?? null)
+    : null;
+  const payment =
+    paymentName?.trim() || fromId?.trim() || null;
+  const bucket = ledgerBucketFromLabels(categoryName, payment);
+  if (bucket) return bucket;
+  if (options?.defaultExpenseToCash) return "cash";
+  return null;
+}
+
 export function pickDefaultCashPaymentId(payments: PaymentRow[]): string {
   const exact = payments.find((p) => p.name.trim().toLowerCase() === "cash");
   if (exact) return exact.id;

@@ -11,7 +11,7 @@ import Animated, {
 import { entryAccent } from "../../lib/entry-ui";
 import { formatMoney } from "../../lib/format";
 import type { PeriodTotals } from "../../lib/types";
-import { colors } from "../../lib/theme";
+import { cardShadow, colors, radius } from "../../lib/theme";
 import { AnimatedNumber } from "../animations/AnimatedNumber";
 
 type Props = {
@@ -173,10 +173,11 @@ function BreakdownLine({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
-    borderRadius: 18,
-    borderWidth: 0.5,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    padding: 18,
+    ...cardShadow,
   },
   netRow: {
     flexDirection: "row",

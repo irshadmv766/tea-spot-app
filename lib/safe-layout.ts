@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export const TAB_FAB_OVERHANG = 34;
 
 /** Floating tab bar body height (excluding FAB overhang and outer margins). */
-export const FLOATING_TAB_BAR_HEIGHT = 68;
+export const FLOATING_TAB_BAR_HEIGHT = 72;
 export const FLOATING_TAB_BAR_MARGIN = 16;
 
 /** Space reserved above the bottom edge for the floating tab bar (excludes safe inset). */

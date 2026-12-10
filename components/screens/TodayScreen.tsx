@@ -12,7 +12,10 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 
-import { getRangeForDayOffset } from "../../lib/dates";
+import {
+  formatDashboardDayLabel,
+  getRangeForDayOffset,
+} from "../../lib/dates";
 import { formatMoney } from "../../lib/format";
 import {
   createManualEntry,
@@ -113,14 +116,10 @@ export function TodayScreen({
   const [newTxKeys, setNewTxKeys] = useState<Set<string>>(new Set());
 
   const range = useMemo(() => getRangeForDayOffset(dayOffset), [dayOffset]);
-  const showDay =
-    range.label === "Today"
-      ? new Intl.DateTimeFormat("en-IN", {
-          timeZone: "Asia/Kolkata",
-          day: "numeric",
-          month: "short",
-        }).format(new Date())
-      : range.label;
+  const showDay = useMemo(
+    () => formatDashboardDayLabel(dayOffset),
+    [dayOffset]
+  );
 
   useEffect(() => {
     if (!loading) splash?.notifyInitialDataReady();
@@ -398,8 +397,8 @@ export function TodayScreen({
           <View style={styles.sectionTitleRow}>
             <MaterialCommunityIcons
               name="format-list-bulleted"
-              size={22}
-              color={colors.primary}
+              size={30}
+              color={colors.text}
             />
             <Text style={styles.sectionTitle}>
               Transactions ({rows.length})
@@ -414,7 +413,7 @@ export function TodayScreen({
             <MaterialCommunityIcons
               name="chevron-right"
               size={18}
-              color={colors.link}
+              color={colors.text}
             />
           </Pressable>
         </View>
@@ -454,7 +453,7 @@ export function TodayScreen({
           >
             <MaterialCommunityIcons
               name="cog-outline"
-              size={22}
+              size={26}
               color={colors.text}
             />
           </RotateOnPress>
@@ -508,42 +507,52 @@ export function TodayScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: "transparent" },
   header: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 10,
-    gap: 8,
+    paddingBottom: 8,
+    minHeight: 64,
+    zIndex: 2,
   },
   headerBrand: {
-    width: 43,
-    height: 43,
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 21.5,
-    borderWidth: 1.5,
-    borderColor: colors.accent,
+    borderRadius: 24,
+    backgroundColor: colors.brown,
+    shadowColor: colors.brown,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+    overflow: "hidden",
   },
   headerBrandHidden: {
     opacity: 0,
   },
   headerBrandIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
+    shadowColor: colors.shadowTint,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 14,
+    elevation: 5,
   },
-  scroll: { paddingHorizontal: 20 },
+  scroll: { paddingHorizontal: 16 },
   scrollEmpty: { flexGrow: 1 },
   txLoader: { marginVertical: 16 },
   sectionHeader: {
@@ -551,17 +560,18 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
-    marginTop: 4,
+    marginTop: 28,
   },
   sectionTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 14,
     flexShrink: 1,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 21,
+    fontWeight: "600",
+    letterSpacing: -0.2,
     color: colors.text,
     flexShrink: 1,
   },
@@ -571,8 +581,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   seeAll: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "600",
-    color: colors.link,
+    color: colors.text,
   },
 });

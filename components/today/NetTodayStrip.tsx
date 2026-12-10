@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
+import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-import { colors, netStatusPill, radius } from "../../lib/theme";
+import { cardShadow, colors, netStatusPill, radius } from "../../lib/theme";
 import { AnimatedNumber } from "../animations/AnimatedNumber";
 import { PopIn } from "../animations/PopIn";
 import { PressableScale } from "../animations/PressableScale";
@@ -40,6 +41,46 @@ function amountColor(
   return colors.textPrimary;
 }
 
+function NetSwooshes() {
+  return (
+    <>
+      <Svg
+        width="100%"
+        height={80}
+        style={styles.swooshTl}
+        viewBox="0 0 230 80"
+        preserveAspectRatio="none"
+      >
+        <Defs>
+          <LinearGradient id="swTL" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor="#C8661E" />
+            <Stop offset="1" stopColor="#E9A25A" stopOpacity={0.6} />
+          </LinearGradient>
+        </Defs>
+        <Path
+          d="M0 0 H230 C150 0 60 10 22 48 C10 60 4 70 0 80 Z"
+          fill="url(#swTL)"
+        />
+      </Svg>
+      <Svg
+        width="55%"
+        height={70}
+        style={styles.swooshBr}
+        viewBox="0 0 200 70"
+        preserveAspectRatio="none"
+      >
+        <Defs>
+          <LinearGradient id="swBR" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#F7D6A6" stopOpacity={0.2} />
+            <Stop offset="1" stopColor="#EBA94F" />
+          </LinearGradient>
+        </Defs>
+        <Path d="M0 70 C80 66 160 50 200 0 V70 Z" fill="url(#swBR)" />
+      </Svg>
+    </>
+  );
+}
+
 export function NetTodayStrip({
   label,
   net,
@@ -57,25 +98,25 @@ export function NetTodayStrip({
   return (
     <PressableScale style={styles.stripPress}>
       <View style={styles.strip}>
-        <View style={styles.accentStrip} />
+        <NetSwooshes />
         <View style={styles.mainRow}>
-          <View style={styles.left}>
+          <View style={styles.iconCircle}>
             <MaterialCommunityIcons
               name="wallet-outline"
               size={28}
-              color={colors.primary}
-              style={styles.wallet}
+              color={colors.brownDeep}
             />
-            <View style={styles.amountBlock}>
-              <Text style={styles.label}>{label}</Text>
-              <AnimatedNumber
-                value={displayValue}
-                showSign={!setupFocus}
-                duration={800}
-                delay={numberDelay}
-                style={[styles.amount, { color: amtColor }]}
-              />
-            </View>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.amountBlock}>
+            <Text style={styles.label}>{label}</Text>
+            <AnimatedNumber
+              value={displayValue}
+              showSign={!setupFocus}
+              duration={800}
+              delay={numberDelay}
+              style={[styles.amount, { color: amtColor }]}
+            />
           </View>
 
           <PopIn delayMs={playEntrance ? 900 : 0} enabled={playEntrance}>
@@ -83,11 +124,16 @@ export function NetTodayStrip({
               <StarTwinkle delayMs={playEntrance ? 900 : 0}>
                 <MaterialCommunityIcons
                   name="star-four-points-outline"
-                  size={14}
+                  size={16}
                   color={pill.icon}
                 />
               </StarTwinkle>
-              <Text style={[styles.badgeText, { color: pill.text }]}>
+              <Text
+                style={[styles.badgeText, { color: pill.text }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+              >
                 {badgeText}
               </Text>
             </View>
@@ -103,68 +149,76 @@ const styles = StyleSheet.create({
     borderRadius: radius.hero,
     marginBottom: 14,
     overflow: "hidden",
+    ...cardShadow,
   },
   strip: {
     borderRadius: radius.hero,
-    paddingHorizontal: 18,
-    paddingVertical: 18,
+    paddingHorizontal: 20,
+    paddingVertical: 22,
     overflow: "hidden",
-    minHeight: 88,
+    minHeight: 96,
     justifyContent: "center",
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  accentStrip: {
+  swooshTl: {
     position: "absolute",
     top: 0,
     left: 0,
+    width: "72%",
+    height: 80,
+  },
+  swooshBr: {
+    position: "absolute",
+    bottom: 0,
     right: 0,
-    height: 3,
-    backgroundColor: colors.accent,
   },
   mainRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
+    gap: 14,
   },
-  left: {
-    flexDirection: "row",
+  iconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.surfaceMuted,
     alignItems: "center",
-    gap: 12,
-    flex: 1,
-    flexShrink: 1,
+    justifyContent: "center",
   },
-  wallet: {
-    opacity: 0.95,
+  divider: {
+    width: 1.5,
+    height: 42,
+    backgroundColor: colors.brown,
+    opacity: 0.85,
   },
   amountBlock: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   label: {
     fontSize: 15,
     fontWeight: "600",
-    marginBottom: 2,
-    color: colors.textSecondary,
+    color: colors.text,
   },
   amount: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "800",
-    letterSpacing: -0.6,
+    letterSpacing: -0.5,
+    marginTop: 2,
   },
   badge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    maxWidth: "42%",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    gap: 6,
+    flexShrink: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderRadius: radius.pill,
+    maxWidth: 158,
   },
   badgeText: {
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 11.5,
+    fontWeight: "600",
     flexShrink: 1,
   },
 });

@@ -15,7 +15,7 @@ type Props = {
   onPrev: () => void;
   onNext: () => void;
   canGoNext: boolean;
-  /** `header` = share row with logo/settings; `block` = full-width centered row */
+  /** `header` = tight cluster centered in row; `block` = full-width centered row */
   layout?: "header" | "block";
 };
 
@@ -40,8 +40,8 @@ export function DateSwitcher({
         ? FadeOutRight.duration(220)
         : undefined;
 
-  return (
-    <View style={[styles.row, layout === "block" && styles.rowBlock]}>
+  const cluster = (
+    <View style={styles.cluster}>
       <Pressable onPress={onPrev} hitSlop={8} style={styles.chevron}>
         <MaterialCommunityIcons
           name="chevron-left"
@@ -55,6 +55,7 @@ export function DateSwitcher({
           entering={entering}
           exiting={exiting}
           style={styles.dateText}
+          numberOfLines={1}
         >
           {label}
         </Animated.Text>
@@ -73,6 +74,12 @@ export function DateSwitcher({
       </Pressable>
     </View>
   );
+
+  return (
+    <View style={[styles.row, layout === "block" && styles.rowBlock]}>
+      {cluster}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -81,26 +88,36 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
   },
-  chevron: { padding: 2 },
   rowBlock: {
     flex: undefined,
     width: "100%",
     alignSelf: "center",
   },
-  labelSlot: {
-    flex: 1,
-    minWidth: 120,
-    height: 28,
+  cluster: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+    maxWidth: "100%",
+  },
+  chevron: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  labelSlot: {
+    flexShrink: 1,
+    minWidth: 0,
+    height: 28,
     justifyContent: "center",
     overflow: "hidden",
   },
   dateText: {
-    position: "absolute",
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: -0.2,
     color: colors.text,
     textAlign: "center",
   },

@@ -106,6 +106,18 @@ export function formatDayShortFromYmd(ymd: string): string {
   }).format(date);
 }
 
+/** Header date label for the Today dashboard (always includes year). */
+export function formatDashboardDayLabel(dayOffset: number): string {
+  const ymd = addDaysYmd(shopYmd(), dayOffset);
+  const date = ymdToDate(ymd);
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: SHOP_TZ,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
 export function getAllTimeRange(): DateRange {
   const today = shopYmd();
   const { to } = boundsForYmd(today);

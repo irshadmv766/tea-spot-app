@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { PAYMENT_CHIPS } from "../../lib/payment-chips";
 import type { PaymentMix } from "../../lib/report-aggregates";
-import { colors, paymentColors } from "../../lib/theme";
+import { cardShadow, colors, paymentColors, radius } from "../../lib/theme";
 
 type Props = {
   mix: PaymentMix;
@@ -60,10 +60,11 @@ export function PaymentMethodsCard({ mix }: Props) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card,
-    borderRadius: 18,
-    borderWidth: 0.5,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    padding: 18,
+    ...cardShadow,
   },
   title: {
     fontSize: 14,

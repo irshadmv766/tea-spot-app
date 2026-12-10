@@ -51,14 +51,14 @@ export function DashboardSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 20, paddingTop: 8, gap: 10 },
+  wrap: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   block: {
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.lg,
   },
-  hero: { height: 88, borderRadius: radius.hero, marginBottom: 4 },
-  pairRow: { flexDirection: "row", gap: 10 },
-  halfCard: { flex: 1, height: 108 },
+  hero: { height: 96, borderRadius: radius.hero, marginBottom: 2 },
+  pairRow: { flexDirection: "row", gap: 12 },
+  halfCard: { flex: 1, height: 140 },
   tallCard: { flex: 1, height: 140 },
   wideCard: { height: 120, marginTop: 6 },
 });

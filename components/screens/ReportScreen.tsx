@@ -412,18 +412,20 @@ export function ReportScreen({ refreshKey, onAddEntry }: Props) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: "transparent",
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 12,
+    minHeight: 64,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: "500",
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.2,
     color: colors.text,
   },
   shareBtn: {
@@ -437,7 +439,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   periodBlock: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     gap: 10,
     marginBottom: 10,
   },
@@ -481,7 +483,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   scroll: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     flexGrow: 1,
   },
   cards: {

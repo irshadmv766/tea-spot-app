@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Teaspot Billing",
-    "slug": "teaspot-shop-mobile",
+    "slug": "chayapura",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -30,7 +30,10 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#FBF6EE"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-image",
@@ -56,6 +59,11 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "4a74d22d-a057-4107-815b-5508d67798dc"
+      }
+    }
   }
 }

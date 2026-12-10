@@ -11,9 +11,8 @@ import Animated, {
 import { entryAccent } from "../../lib/entry-ui";
 import { formatMoney } from "../../lib/format";
 import type { PeriodTotals } from "../../lib/types";
+import { colors } from "../../lib/theme";
 import { AnimatedNumber } from "../animations/AnimatedNumber";
-
-const CARD_BORDER = "#E4E6EA";
 
 type Props = {
   totals: PeriodTotals;
@@ -107,7 +106,7 @@ export function ReportSummaryCard({
             <MaterialCommunityIcons
               name={expanded ? "chevron-up" : "chevron-down"}
               size={16}
-              color="#6B7078"
+              color={colors.textSecondary}
             />
           </View>
           <AnimatedNumber
@@ -173,10 +172,10 @@ function BreakdownLine({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.card,
     borderRadius: 18,
     borderWidth: 0.5,
-    borderColor: CARD_BORDER,
+    borderColor: colors.border,
     padding: 14,
   },
   netRow: {
@@ -189,7 +188,7 @@ const styles = StyleSheet.create({
   netLeft: { flex: 1 },
   netLabel: {
     fontSize: 12,
-    color: "#6B7078",
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   netAmount: {
@@ -229,7 +228,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     width: StyleSheet.hairlineWidth,
-    backgroundColor: CARD_BORDER,
+    backgroundColor: colors.border,
     marginHorizontal: 12,
   },
   breakdown: {
@@ -243,7 +242,7 @@ const styles = StyleSheet.create({
   },
   breakdownLabel: {
     fontSize: 12,
-    color: "#6B7078",
+    color: colors.textSecondary,
   },
   breakdownAmount: {
     fontSize: 13,

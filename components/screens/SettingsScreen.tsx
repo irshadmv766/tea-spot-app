@@ -621,7 +621,8 @@ export function SettingsScreen({
                       <Switch
                         value={editProductActive}
                         onValueChange={setEditProductActive}
-                        trackColor={{ true: colors.primary }}
+                        trackColor={{ true: colors.accent, false: colors.surfaceMuted }}
+                    thumbColor={colors.white}
                       />
                     </View>
                   ) : null}
@@ -636,7 +637,7 @@ export function SettingsScreen({
                     disabled={savingProductForm}
                   >
                     {savingProductForm ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator color={colors.onPrimary} />
                     ) : (
                       <Text style={shared.primaryBtnText}>
                         {editingProductId ? "Save changes" : "Save product"}
@@ -693,7 +694,8 @@ export function SettingsScreen({
                         );
                       }
                     }}
-                    trackColor={{ true: colors.primary }}
+                    trackColor={{ true: colors.accent, false: colors.surfaceMuted }}
+                    thumbColor={colors.white}
                   />
                 </View>
               ))}
@@ -744,7 +746,8 @@ export function SettingsScreen({
                       <Switch
                         value={editCategoryActive}
                         onValueChange={setEditCategoryActive}
-                        trackColor={{ true: colors.primary }}
+                        trackColor={{ true: colors.accent, false: colors.surfaceMuted }}
+                    thumbColor={colors.white}
                       />
                     </View>
                   ) : null}
@@ -761,7 +764,7 @@ export function SettingsScreen({
                     disabled={savingCategoryForm}
                   >
                     {savingCategoryForm ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator color={colors.onPrimary} />
                     ) : (
                       <Text style={shared.primaryBtnText}>
                         {editingCategoryId ? "Save changes" : "Save category"}
@@ -817,7 +820,8 @@ export function SettingsScreen({
                         );
                       }
                     }}
-                    trackColor={{ true: colors.primary }}
+                    trackColor={{ true: colors.accent, false: colors.surfaceMuted }}
+                    thumbColor={colors.white}
                   />
                 </View>
               ))}
@@ -867,7 +871,7 @@ export function SettingsScreen({
                 disabled={savingShop}
               >
                 {savingShop ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <Text style={shared.primaryBtnText}>Save shop</Text>
                 )}
@@ -891,7 +895,7 @@ export function SettingsScreen({
                   disabled={savingProfile}
                 >
                   {savingProfile ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.onPrimary} />
                   ) : (
                     <Text style={shared.primaryBtnText}>Save profile</Text>
                   )}
@@ -942,7 +946,7 @@ export function SettingsScreen({
                       disabled={savingPassword}
                     >
                       {savingPassword ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color={colors.onPrimary} />
                       ) : (
                         <Text style={shared.primaryBtnText}>Update password</Text>
                       )}
@@ -1093,7 +1097,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 16,
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.surfaceMuted,
   },
   inputMultiline: { minHeight: 72, textAlignVertical: "top" },
   listCard: {

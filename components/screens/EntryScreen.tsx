@@ -595,7 +595,7 @@ export function EntryScreen({
                     ? "Cash sale"
                     : "What did you spend on?"
                 }
-                placeholderTextColor="#a3aab4"
+                placeholderTextColor={colors.textMuted}
               />
             </View>
 
@@ -736,9 +736,13 @@ export function EntryScreen({
             >
               <Animated.View style={[styles.saveBtnInner, saveBtnBgStyle]}>
                 {saving && !saveSuccess ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : saveSuccess ? (
-                  <MaterialCommunityIcons name="check" size={26} color="#fff" />
+                  <MaterialCommunityIcons
+                    name="check"
+                    size={26}
+                    color={colors.onPrimary}
+                  />
                 ) : (
                   <Text style={styles.saveBtnText}>{saveLabel}</Text>
                 )}
@@ -881,7 +885,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderRadius: 22,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -900,7 +904,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderRadius: 14,
     paddingVertical: 12,
     backgroundColor: colors.card,
@@ -962,7 +966,7 @@ const styles = StyleSheet.create({
   },
   btnDisabled: { opacity: 0.7 },
   saveBtnText: {
-    color: "#fff",
+    color: colors.onPrimary,
     fontSize: 17,
     fontWeight: "700",
   },

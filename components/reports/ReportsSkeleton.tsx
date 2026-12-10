@@ -8,10 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-const CARD = {
-  backgroundColor: "#E4E6EA",
-  borderRadius: 18,
-};
+import { colors } from "../../lib/theme";
 
 function ShimmerBlock({
   style,
@@ -23,7 +20,18 @@ function ShimmerBlock({
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: 0.4 + pulse.value * 0.35,
   }));
-  return <Animated.View style={[CARD, style, animatedStyle]} />;
+  return (
+    <Animated.View
+      style={[
+        {
+          backgroundColor: colors.surfaceMuted,
+          borderRadius: 18,
+        },
+        style,
+        animatedStyle,
+      ]}
+    />
+  );
 }
 
 export function ReportsSkeleton() {

@@ -46,7 +46,7 @@ export function DateSwitcher({
         <MaterialCommunityIcons
           name="chevron-left"
           size={22}
-          color={colors.textSecondary}
+          color={colors.text}
         />
       </Pressable>
       <View style={styles.labelSlot}>
@@ -68,7 +68,7 @@ export function DateSwitcher({
         <MaterialCommunityIcons
           name="chevron-right"
           size={22}
-          color={canGoNext ? colors.textSecondary : colors.border}
+          color={canGoNext ? colors.text : colors.textMuted}
         />
       </Pressable>
     </View>

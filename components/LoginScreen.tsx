@@ -87,7 +87,7 @@ export function LoginScreen() {
           disabled={busy}
         >
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.onPrimary} />
           ) : (
             <Text style={shared.primaryBtnText}>Sign in</Text>
           )}
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
     fontSize: 17,
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.surfaceMuted,
   },
   signInBtn: { marginTop: 16, borderRadius: 12 },
 });

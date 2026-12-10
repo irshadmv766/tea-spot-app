@@ -2,18 +2,19 @@ import type { ComponentProps } from "react";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { categoryAccent } from "./category-style";
+import { colors } from "./theme";
 import type { EntryKind } from "./types";
 
 export const entryAccent = {
   income: {
-    text: "#27500A",
-    fill: "#EAF3DE",
-    solid: "#3B6D11",
+    text: colors.incomeText,
+    fill: colors.incomeLight,
+    solid: colors.incomeSolid,
   },
   expense: {
-    text: "#791F1F",
-    fill: "#FCEBEB",
-    solid: "#A32D2D",
+    text: colors.expenseText,
+    fill: colors.expenseLight,
+    solid: colors.expenseSolid,
   },
 } as const;
 

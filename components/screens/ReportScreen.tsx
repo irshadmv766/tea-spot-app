@@ -61,9 +61,6 @@ type Props = {
   onAddEntry?: () => void;
 };
 
-const SCREEN_BG = "#F6F7F8";
-const CHIP_GREEN = "#3B6D11";
-
 export function ReportScreen({ refreshKey, onAddEntry }: Props) {
   const feedback = useFeedback();
   const { top, scrollBottom } = useSafeLayout();
@@ -266,7 +263,7 @@ export function ReportScreen({ refreshKey, onAddEntry }: Props) {
           <MaterialCommunityIcons
             name="share-variant-outline"
             size={18}
-            color={CHIP_GREEN}
+            color={colors.primary}
           />
           <Text style={styles.shareText}>
             {sharing ? "Preparing…" : "Share PDF"}
@@ -318,7 +315,9 @@ export function ReportScreen({ refreshKey, onAddEntry }: Props) {
             <MaterialCommunityIcons
               name="calendar-outline"
               size={18}
-              color={preset === "custom" ? "#ffffff" : colors.textSecondary}
+              color={
+                preset === "custom" ? colors.onPrimary : colors.textSecondary
+              }
             />
           </Pressable>
         </ScrollView>
@@ -413,7 +412,7 @@ export function ReportScreen({ refreshKey, onAddEntry }: Props) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SCREEN_BG,
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: "row",
@@ -435,7 +434,7 @@ const styles = StyleSheet.create({
   shareText: {
     fontSize: 14,
     fontWeight: "600",
-    color: CHIP_GREEN,
+    color: colors.primary,
   },
   periodBlock: {
     paddingHorizontal: 20,
@@ -456,8 +455,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E4E6EA",
-    backgroundColor: "#ffffff",
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.card,
   },
   chipIcon: {
     width: 38,
@@ -467,8 +466,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   chipSelected: {
-    backgroundColor: CHIP_GREEN,
-    borderColor: CHIP_GREEN,
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   chipText: {
     fontSize: 13,
@@ -476,7 +475,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   chipTextSelected: {
-    color: "#ffffff",
+    color: colors.onPrimary,
   },
   rangeRow: {
     width: "100%",

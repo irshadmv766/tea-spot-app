@@ -1,21 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
 
-import { netHero, radius } from "../../lib/theme";
+import { colors, netStatusPill, radius } from "../../lib/theme";
 import { AnimatedNumber } from "../animations/AnimatedNumber";
 import { PopIn } from "../animations/PopIn";
 import { PressableScale } from "../animations/PressableScale";
 import { StarTwinkle } from "../animations/StarTwinkle";
-import { Sway } from "../animations/Sway";
-
-const AnimatedGradient = Animated.createAnimatedComponent(LinearGradient);
 
 type Props = {
   label: string;
@@ -25,7 +15,30 @@ type Props = {
   expenseOut: number;
   playEntrance?: boolean;
   numberDelay?: number;
+  noEntries?: boolean;
 };
+
+function pillForState(
+  setupFocus: boolean,
+  net: number,
+  noEntries: boolean
+): (typeof netStatusPill)[keyof typeof netStatusPill] {
+  if (noEntries) return netStatusPill.neutral;
+  if (setupFocus || net > 0) return netStatusPill.income;
+  if (net < 0) return netStatusPill.expense;
+  return netStatusPill.neutral;
+}
+
+function amountColor(
+  setupFocus: boolean,
+  net: number,
+  displayValue: number
+): string {
+  if (setupFocus) return colors.expense;
+  if (displayValue > 0) return colors.income;
+  if (displayValue < 0) return colors.expense;
+  return colors.textPrimary;
+}
 
 export function NetTodayStrip({
   label,
@@ -35,100 +48,46 @@ export function NetTodayStrip({
   expenseOut,
   playEntrance = true,
   numberDelay = 0,
+  noEntries = false,
 }: Props) {
-  const heroTheme = setupFocus
-    ? netHero.setup
-    : net < 0
-      ? netHero.negative
-      : net > 0
-        ? netHero.positive
-        : netHero.balanced;
-
-  const baseGradient = setupFocus
-    ? netHero.setup.gradient
-    : net > 0
-      ? netHero.positive.gradient
-      : net === 0
-        ? netHero.balanced.gradient
-        : netHero.positive.gradient;
-
-  const negBlend = useSharedValue(net < 0 && !setupFocus ? 1 : 0);
-
-  useEffect(() => {
-    negBlend.value = withTiming(net < 0 && !setupFocus ? 1 : 0, {
-      duration: 400,
-    });
-  }, [net, setupFocus, negBlend]);
-
-  const baseOpacity = useAnimatedStyle(() => ({
-    opacity: setupFocus ? 1 : 1 - negBlend.value,
-  }));
-  const negOpacity = useAnimatedStyle(() => ({
-    opacity: negBlend.value,
-  }));
-
   const displayValue = setupFocus ? expenseOut : net;
+  const pill = pillForState(setupFocus, net, noEntries);
+  const amtColor = amountColor(setupFocus, net, displayValue);
 
   return (
     <PressableScale style={styles.stripPress}>
       <View style={styles.strip}>
-        <AnimatedGradient
-          colors={[...baseGradient]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={[StyleSheet.absoluteFill, baseOpacity]}
-        />
-        {!setupFocus && net < 0 ? (
-          <AnimatedGradient
-            colors={[...netHero.negative.gradient]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={[StyleSheet.absoluteFill, negOpacity]}
-          />
-        ) : null}
-
-        <View style={styles.decorLeaf}>
-          <Sway>
-            <MaterialCommunityIcons
-              name="leaf"
-              size={56}
-              color="rgba(255,255,255,0.12)"
-            />
-          </Sway>
-        </View>
-
+        <View style={styles.accentStrip} />
         <View style={styles.mainRow}>
           <View style={styles.left}>
             <MaterialCommunityIcons
               name="wallet-outline"
               size={28}
-              color="#ffffff"
+              color={colors.primary}
               style={styles.wallet}
             />
             <View style={styles.amountBlock}>
-              <Text style={[styles.label, { color: heroTheme.label }]}>
-                {label}
-              </Text>
+              <Text style={styles.label}>{label}</Text>
               <AnimatedNumber
                 value={displayValue}
                 showSign={!setupFocus}
                 duration={800}
                 delay={numberDelay}
-                style={[styles.amount, { color: heroTheme.amount }]}
+                style={[styles.amount, { color: amtColor }]}
               />
             </View>
           </View>
 
           <PopIn delayMs={playEntrance ? 900 : 0} enabled={playEntrance}>
-            <View style={[styles.badge, { backgroundColor: heroTheme.badgeBg }]}>
+            <View style={[styles.badge, { backgroundColor: pill.backgroundColor }]}>
               <StarTwinkle delayMs={playEntrance ? 900 : 0}>
                 <MaterialCommunityIcons
                   name="star-four-points-outline"
                   size={14}
-                  color={heroTheme.badgeText}
+                  color={pill.icon}
                 />
               </StarTwinkle>
-              <Text style={[styles.badgeText, { color: heroTheme.badgeText }]}>
+              <Text style={[styles.badgeText, { color: pill.text }]}>
                 {badgeText}
               </Text>
             </View>
@@ -152,12 +111,17 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     minHeight: 88,
     justifyContent: "center",
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  decorLeaf: {
+  accentStrip: {
     position: "absolute",
-    right: -6,
-    bottom: -10,
-    transform: [{ rotate: "-24deg" }],
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: colors.accent,
   },
   mainRow: {
     flexDirection: "row",
@@ -182,6 +146,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     marginBottom: 2,
+    color: colors.textSecondary,
   },
   amount: {
     fontSize: 26,

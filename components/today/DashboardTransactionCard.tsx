@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 
 import { formatMoney } from "../../lib/format";
 import { ledgerBucketFromLabels } from "../../lib/payment-bucket";
-import { categoryColors, colors, radius } from "../../lib/theme";
+import { colors, radius } from "../../lib/theme";
 import type { DayTransactionRow } from "../../lib/types";
 import { PressableScale } from "../animations/PressableScale";
 
@@ -27,7 +27,7 @@ function transactionVisual(item: DayTransactionRow): {
   if (isExpense) {
     return {
       icon: "shopping-outline",
-      tint: colors.expense,
+      tint: colors.expenseText,
       bg: colors.expenseMuted,
     };
   }
@@ -39,7 +39,7 @@ function transactionVisual(item: DayTransactionRow): {
   if (bucket === "cash") {
     return {
       icon: "cash",
-      tint: colors.income,
+      tint: colors.incomeText,
       bg: colors.incomeMuted,
     };
   }
@@ -47,15 +47,15 @@ function transactionVisual(item: DayTransactionRow): {
   if (isSale) {
     return {
       icon: "cart-outline",
-      tint: colors.income,
+      tint: colors.incomeText,
       bg: colors.incomeMuted,
     };
   }
 
   return {
     icon: "cash-plus",
-    tint: categoryColors[1],
-    bg: `${categoryColors[1]}22`,
+    tint: colors.incomeText,
+    bg: colors.incomeMuted,
   };
 }
 
@@ -71,15 +71,7 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
         ? "Expense"
         : "Income";
 
-  const kindColor =
-    item.kind === "sale" || saleLikeIncome
-      ? colors.income
-      : item.kind === "expense"
-        ? colors.expense
-        : colors.income;
-
   const paymentLabel = item.paymentName ?? null;
-  const paymentColor = categoryColors[0];
 
   const visual = transactionVisual(item);
 
@@ -99,16 +91,12 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
       <View style={styles.body}>
         <Text style={styles.title}>{item.title}</Text>
         <View style={styles.tagRow}>
-          <View style={[styles.tag, { backgroundColor: `${kindColor}1a` }]}>
-            <Text style={[styles.tagText, { color: kindColor }]}>{kindLabel}</Text>
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>{kindLabel}</Text>
           </View>
           {paymentLabel ? (
-            <View
-              style={[styles.tag, { backgroundColor: `${paymentColor}1a` }]}
-            >
-              <Text style={[styles.tagText, { color: paymentColor }]}>
-                {paymentLabel}
-              </Text>
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>{paymentLabel}</Text>
             </View>
           ) : null}
         </View>
@@ -157,8 +145,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.pill,
+    backgroundColor: colors.tagNeutral,
   },
-  tagText: { fontSize: 12, fontWeight: "600" },
+  tagText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.tagNeutralText,
+  },
   amount: {
     fontSize: 15,
     fontWeight: "700",

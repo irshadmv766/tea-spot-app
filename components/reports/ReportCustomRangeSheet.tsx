@@ -130,13 +130,13 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
   },
   apply: {
-    backgroundColor: "#3B6D11",
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
   },
   applyText: {
-    color: "#ffffff",
+    color: colors.onPrimary,
     fontSize: 16,
     fontWeight: "600",
   },

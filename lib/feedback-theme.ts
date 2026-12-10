@@ -1,19 +1,21 @@
-/** Alert / snackbar tokens from app design spec */
+import { colors } from "./theme";
+
+/** Alert / snackbar tokens aligned with tea shop palette */
 export const feedbackColors = {
-  successBg: "#1b4332",
-  successAction: "#95d5b2",
-  undoBg: "#1a1a1a",
-  undoAction: "#e8a598",
-  delete: "#b92d1f",
-  deleteIconBg: "#fde8ea",
-  warningIconBg: "#fff4e5",
-  warningIcon: "#d97706",
-  scrim: "rgba(0, 0, 0, 0.45)",
-  sheet: "#ffffff",
-  muted: "#6b7280",
-  cancelBg: "#f3f4f6",
-  cancelText: "#1a1a1a",
-  primaryBtn: "#1b5e43",
+  successBg: colors.incomeSolid,
+  successAction: colors.incomeLight,
+  undoBg: colors.textPrimary,
+  undoAction: colors.expenseLight,
+  delete: colors.expenseSolid,
+  deleteIconBg: colors.expenseLight,
+  warningIconBg: colors.accentLight,
+  warningIcon: colors.accentText,
+  scrim: "rgba(43, 26, 16, 0.45)",
+  sheet: colors.surface,
+  muted: colors.textSecondary,
+  cancelBg: colors.surfaceMuted,
+  cancelText: colors.textPrimary,
+  primaryBtn: colors.primary,
 };
 
 export const feedbackRadius = {

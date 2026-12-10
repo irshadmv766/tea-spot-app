@@ -46,7 +46,7 @@ export function AnimatedTransactionRow({
 
   const bgStyle = useAnimatedStyle(() => {
     const base = colors.card;
-    const tint = isExpense ? "#fce8ec" : "#e8f5e9";
+    const tint = isExpense ? colors.expenseMuted : colors.incomeMuted;
     return {
       backgroundColor: interpolateColor(flash.value, [0, 1], [base, tint]),
     };
@@ -69,11 +69,19 @@ export function AnimatedTransactionRow({
         renderRightActions={() => (
           <View style={styles.actions}>
             <PressableScale style={styles.editBtn} onPress={onEdit}>
-              <MaterialCommunityIcons name="pencil" size={20} color="#fff" />
+              <MaterialCommunityIcons
+                name="pencil"
+                size={20}
+                color={colors.onPrimary}
+              />
               <Text style={styles.actionText}>Edit</Text>
             </PressableScale>
             <PressableScale style={styles.deleteBtn} onPress={onDelete}>
-              <MaterialCommunityIcons name="trash-can" size={20} color="#fff" />
+              <MaterialCommunityIcons
+                name="trash-can"
+                size={20}
+                color={colors.onPrimary}
+              />
               <Text style={styles.actionText}>Delete</Text>
             </PressableScale>
           </View>
@@ -114,7 +122,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 20,
   },
   actionText: {
-    color: "#fff",
+    color: colors.onPrimary,
     fontSize: 11,
     fontWeight: "700",
   },

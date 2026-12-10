@@ -156,7 +156,11 @@ export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
               addIconStyle,
             ]}
           >
-            <MaterialCommunityIcons name="plus" size={26} color="#ffffff" />
+            <MaterialCommunityIcons
+              name="plus"
+              size={26}
+              color={colors.onPrimary}
+            />
           </Animated.View>
         </Pressable>
         <Text style={[styles.centerLabel, addActive && styles.labelActive]}>
@@ -204,7 +208,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    shadowColor: "#101828",
+    shadowColor: colors.textPrimary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
@@ -214,7 +218,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   barOverlay: {
-    backgroundColor: "rgba(255,255,255, 0.88)",
+    backgroundColor: colors.surface,
     borderRadius: radius.hero,
     overflow: "visible",
   },
@@ -251,9 +255,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: FAB_RING,
     borderColor: colors.bg,
-    shadowColor: colors.primaryDark,
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.25,
     shadowRadius: 10,
     elevation: 8,
   },
@@ -283,6 +287,6 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.accent,
   },
 });

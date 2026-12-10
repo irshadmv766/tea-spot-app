@@ -86,7 +86,7 @@ export function ReportSegmentedToggle({ value, onChange }: Props) {
 const styles = StyleSheet.create({
   track: {
     flexDirection: "row",
-    backgroundColor: "#E8EAED",
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 10,
     padding: 2,
     minWidth: 148,

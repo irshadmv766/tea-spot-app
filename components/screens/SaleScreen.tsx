@@ -334,7 +334,7 @@ export function SaleScreen({
                 disabled={saving}
               >
                 {saving ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <Text style={shared.primaryBtnText}>
                     {isEdit ? "Save changes" : "Complete sale"}
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#e8ecef",
+    borderColor: colors.border,
     minHeight: 100,
     overflow: "hidden",
     justifyContent: "space-between",
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: colors.text,
-    backgroundColor: "#fff",
+    backgroundColor: colors.card,
   },
   subtotalRow: {
     flexDirection: "row",
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 8,
-    backgroundColor: "#e8ecef",
+    backgroundColor: colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "700",
     color: colors.text,
-    backgroundColor: "#fff",
+    backgroundColor: colors.card,
     marginTop: 6,
   },
   resetTotal: {

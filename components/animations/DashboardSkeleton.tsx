@@ -53,7 +53,7 @@ export function DashboardSkeleton() {
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingTop: 8, gap: 10 },
   block: {
-    backgroundColor: colors.borderLight,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radius.lg,
   },
   hero: { height: 88, borderRadius: radius.hero, marginBottom: 4 },

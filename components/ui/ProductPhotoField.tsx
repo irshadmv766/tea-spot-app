@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     paddingVertical: 22,
     alignItems: "center",
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.surfaceMuted,
   },
   addBtnText: {
     fontSize: 15,

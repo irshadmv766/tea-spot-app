@@ -3,13 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { PAYMENT_CHIPS } from "../../lib/payment-chips";
 import type { PaymentMix } from "../../lib/report-aggregates";
-const CARD_BORDER = "#E4E6EA";
-
-const BAR_COLORS = {
-  cash: "#2A9D8F",
-  upi: "#7C5CFF",
-  bank: "#8A9199",
-} as const;
+import { colors, paymentColors } from "../../lib/theme";
 
 type Props = {
   mix: PaymentMix;
@@ -37,7 +31,7 @@ export function PaymentMethodsCard({ mix }: Props) {
                 styles.barSegment,
                 {
                   flex: seg.amount,
-                  backgroundColor: BAR_COLORS[seg.key],
+                  backgroundColor: paymentColors[seg.key],
                 },
               ]}
             />
@@ -51,7 +45,7 @@ export function PaymentMethodsCard({ mix }: Props) {
             <MaterialCommunityIcons
               name={seg.icon}
               size={16}
-              color={BAR_COLORS[seg.key]}
+              color={paymentColors[seg.key]}
             />
             <Text style={styles.legendText}>
               {seg.label} {seg.pct}%
@@ -65,16 +59,16 @@ export function PaymentMethodsCard({ mix }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.card,
     borderRadius: 18,
     borderWidth: 0.5,
-    borderColor: CARD_BORDER,
+    borderColor: colors.border,
     padding: 14,
   },
   title: {
     fontSize: 14,
     fontWeight: "500",
-    color: "#1a1a1a",
+    color: colors.text,
     marginBottom: 12,
   },
   bar: {
@@ -82,7 +76,7 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     overflow: "hidden",
-    backgroundColor: "#EEF0F3",
+    backgroundColor: colors.surfaceMuted,
     marginBottom: 12,
   },
   barSegment: {
@@ -91,7 +85,7 @@ const styles = StyleSheet.create({
   barEmpty: {
     flex: 1,
     height: 10,
-    backgroundColor: "#EEF0F3",
+    backgroundColor: colors.surfaceMuted,
   },
   legend: {
     flexDirection: "row",
@@ -107,6 +101,6 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 12,
     fontWeight: "500",
-    color: "#6B7078",
+    color: colors.textSecondary,
   },
 });

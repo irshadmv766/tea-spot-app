@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatDayLocal, formatTimeLocal } from "../../lib/dates";
 import { entryAccent } from "../../lib/entry-ui";
 import { formatMoney } from "../../lib/format";
+import { colors } from "../../lib/theme";
 import type { ExpenseListRow, IncomeListRow } from "../../lib/types";
 import type { CategorySide } from "./ReportSegmentedToggle";
 
@@ -52,7 +53,9 @@ export function FilteredTransactionsSheet({
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingBottom: insets.bottom + 20,
+          backgroundColor: colors.bg,
         }}
+        style={{ backgroundColor: colors.bg }}
         ListEmptyComponent={
           <Text style={styles.empty}>No transactions in this category.</Text>
         }
@@ -96,25 +99,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#E4E6EA",
+    borderBottomColor: colors.border,
+    backgroundColor: colors.bg,
   },
   title: {
     flex: 1,
     fontSize: 17,
     fontWeight: "600",
-    color: "#1a1a1a",
+    color: colors.text,
     paddingRight: 12,
   },
   done: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#3B6D11",
+    color: colors.primary,
   },
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.card,
     borderRadius: 18,
     borderWidth: 0.5,
-    borderColor: "#E4E6EA",
+    borderColor: colors.border,
     padding: 14,
     marginTop: 10,
   },
@@ -128,11 +132,11 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 15,
     fontWeight: "500",
-    color: "#1a1a1a",
+    color: colors.text,
   },
   meta: {
     fontSize: 12,
-    color: "#6B7078",
+    color: colors.textSecondary,
     marginTop: 2,
   },
   amount: {
@@ -141,7 +145,7 @@ const styles = StyleSheet.create({
   },
   empty: {
     textAlign: "center",
-    color: "#6B7078",
+    color: colors.textSecondary,
     marginTop: 32,
   },
 });

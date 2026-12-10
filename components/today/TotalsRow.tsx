@@ -93,7 +93,7 @@ function TotalCard({
         value={amount}
         duration={800}
         delay={amountDelay}
-        style={styles.amount}
+        style={[styles.amount, { color: accent }]}
       />
     </PressableScale>
   );

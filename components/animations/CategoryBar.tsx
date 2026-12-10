@@ -162,6 +162,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     overflow: "hidden",
     marginBottom: 12,
+    backgroundColor: colors.surfaceMuted,
   },
   segment: {
     height: 10,

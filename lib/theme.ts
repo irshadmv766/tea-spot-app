@@ -1,31 +1,36 @@
 import { StyleSheet } from "react-native";
 
-/** Design tokens from billing UI mock */
+import {
+  categoryPalette,
+  lightColors,
+  paymentColors,
+} from "./colors";
+
+const c = lightColors;
+
+/** App color tokens + legacy aliases used across screens */
 export const colors = {
-  bg: "#f6f7f9",
-  card: "#ffffff",
-  primary: "#1b5e43",
-  primaryDark: "#144a35",
-  text: "#1a1a1a",
-  textSecondary: "#6b7280",
-  border: "#e5e7eb",
-  borderLight: "#eceff3",
-  income: "#1b5e43",
-  incomeMuted: "#e8f0e4",
-  expense: "#8b2332",
-  expenseMuted: "#f3e4e7",
-  expenseTint: "#fdf4f5",
-  expenseBorder: "#d4a5ad",
-  sale: "#1b5e43",
-  badgeText: "#8b2332",
-  badgeBg: "#ffffff",
-  tabActiveBg: "#e8f0e4",
-  link: "#1b5e43",
-  tagNeutral: "#f3f4f6",
-  tagNeutralText: "#4b5563",
+  ...c,
+  bg: c.background,
+  card: c.surface,
+  text: c.textPrimary,
+  borderLight: c.border,
+  primaryDark: c.primaryPressed,
+  incomeMuted: c.incomeLight,
+  expenseMuted: c.expenseLight,
+  expenseTint: c.expenseLight,
+  expenseBorder: "#D9A99A",
+  sale: c.income,
+  badgeText: c.expenseText,
+  badgeBg: c.surface,
+  tabActiveBg: c.primaryLight,
+  link: c.primary,
+  tagNeutral: c.surfaceMuted,
+  tagNeutralText: c.textSecondary,
 };
 
-export const categoryColors = ["#e8a04c", "#5b8def", "#6bbf6b", "#c77dff", "#f472b6"];
+export const categoryColors = [...categoryPalette];
+export { paymentColors, lightColors };
 
 export const radius = {
   sm: 10,
@@ -35,47 +40,34 @@ export const radius = {
   pill: 24,
 };
 
-/** Home net hero card — full-width gradient by sign (mock: green / red) */
-export const netHero = {
-  negative: {
-    gradient: ["#d95656", "#b8323f"] as const,
-    badgeBg: "rgba(255,255,255,0.18)",
-    badgeText: "#ffffff",
-    amount: "#ffffff",
-    label: "rgba(255,255,255,0.92)",
+/** Summary card status pill styles (NetTodayStrip) */
+export const netStatusPill = {
+  income: {
+    backgroundColor: c.incomeLight,
+    text: c.incomeText,
+    icon: c.incomeText,
   },
-  positive: {
-    gradient: ["#5cb882", "#2f8f5b"] as const,
-    badgeBg: "rgba(0,0,0,0.14)",
-    badgeText: "#ffffff",
-    amount: "#ffffff",
-    label: "rgba(255,255,255,0.92)",
+  expense: {
+    backgroundColor: c.expenseLight,
+    text: c.expenseText,
+    icon: c.expenseText,
   },
-  balanced: {
-    gradient: ["#8b939e", "#6b7280"] as const,
-    badgeBg: "rgba(255,255,255,0.2)",
-    badgeText: "#ffffff",
-    amount: "#ffffff",
-    label: "rgba(255,255,255,0.92)",
-  },
-  setup: {
-    gradient: ["#5cb882", "#2f8f5b"] as const,
-    badgeBg: "rgba(0,0,0,0.14)",
-    badgeText: "#ffffff",
-    amount: "#ffffff",
-    label: "rgba(255,255,255,0.92)",
+  neutral: {
+    backgroundColor: c.surfaceMuted,
+    text: c.textSecondary,
+    icon: c.textSecondary,
   },
 } as const;
 
 export const dashboard = {
-  salesCardBg: "#e8f5e9",
-  expenseCardBg: "#fce8ec",
-  salesAccent: "#2e7d57",
-  expenseAccent: "#b8323f",
-  cashCardBg: "#fdf0e4",
-  bankCardBg: "#e8f0fd",
-  cashAccent: "#e8a04c",
-  bankAccent: "#5b8def",
+  salesCardBg: c.incomeLight,
+  expenseCardBg: c.expenseLight,
+  salesAccent: c.incomeText,
+  expenseAccent: c.expenseText,
+  cashCardBg: c.surface,
+  bankCardBg: c.surface,
+  cashAccent: c.primary,
+  bankAccent: c.primary,
 } as const;
 
 export const shared = StyleSheet.create({
@@ -87,7 +79,7 @@ export const shared = StyleSheet.create({
     marginHorizontal: 20,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: colors.borderLight,
+    borderColor: colors.border,
   },
   rowBetween: {
     flexDirection: "row",
@@ -102,6 +94,6 @@ export const shared = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryBtnText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  primaryBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: "700" },
   btnDisabled: { opacity: 0.7 },
 });

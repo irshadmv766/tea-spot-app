@@ -109,12 +109,12 @@ const styles = StyleSheet.create({
   pct: {
     fontSize: 12,
     fontWeight: "500",
-    color: "#6B7078",
+    color: colors.textSecondary,
   },
   track: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#EEF0F3",
+    backgroundColor: colors.surfaceMuted,
     overflow: "hidden",
   },
   fill: {

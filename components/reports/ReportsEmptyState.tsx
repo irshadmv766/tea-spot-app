@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { entryAccent } from "../../lib/entry-ui";
+import { colors } from "../../lib/theme";
 
 type Props = {
   onAddEntry: () => void;
@@ -14,7 +14,7 @@ export function ReportsEmptyState({ onAddEntry }: Props) {
         <MaterialCommunityIcons
           name="chart-line"
           size={32}
-          color="#6B7078"
+          color={colors.textSecondary}
         />
       </View>
       <Text style={styles.title}>No entries for this period</Text>
@@ -22,7 +22,11 @@ export function ReportsEmptyState({ onAddEntry }: Props) {
         Add sales and expenses to see your reports.
       </Text>
       <Pressable style={styles.btn} onPress={onAddEntry}>
-        <MaterialCommunityIcons name="plus" size={18} color="#ffffff" />
+        <MaterialCommunityIcons
+          name="plus"
+          size={18}
+          color={colors.onPrimary}
+        />
         <Text style={styles.btnText}>Add entry</Text>
       </Pressable>
     </View>
@@ -40,7 +44,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "#E8EAED",
+    backgroundColor: colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
@@ -48,12 +52,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: "600",
-    color: "#1a1a1a",
+    color: colors.text,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 14,
-    color: "#6B7078",
+    color: colors.textSecondary,
     textAlign: "center",
     marginBottom: 8,
   },
@@ -61,14 +65,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: entryAccent.income.solid,
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingHorizontal: 18,
     paddingVertical: 12,
     marginTop: 4,
   },
   btnText: {
-    color: "#ffffff",
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: "600",
   },

@@ -210,13 +210,17 @@ export function TodayScreen({
   const preOpening = shopPhase === "pre_opening";
   const setupFocus = preOpening && salesTotal === 0;
 
-  const badgeText = setupFocus
-    ? "Shop opening soon"
-    : net < 0
-      ? "Spent more than earned"
-      : net > 0
-        ? "Earned more than spent"
-        : "Balanced";
+  const noEntries = rows.length === 0 && !loading;
+
+  const badgeText = noEntries
+    ? "No entries yet"
+    : setupFocus
+      ? "Shop opening soon"
+      : net < 0
+        ? "Spent more than earned"
+        : net > 0
+          ? "Earned more than spent"
+          : "Balanced";
 
   const netLabel =
     setupFocus && dayOffset === 0
@@ -355,6 +359,7 @@ export function TodayScreen({
           expenseOut={expenseOut}
           playEntrance={playEntrance}
           numberDelay={0}
+          noEntries={noEntries}
         />
       </StaggerIn>
 
@@ -417,7 +422,8 @@ export function TodayScreen({
             <Image
               source={require("../../assets/header-icon.png")}
               style={styles.headerBrandIcon}
-              accessibilityLabel="App logo"
+              contentFit="cover"
+              accessibilityLabel="ചായപ്പുര പോട്ടൂർ"
             />
           </View>
           <DateSwitcher
@@ -497,15 +503,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerBrand: {
-    width: 40,
-    height: 40,
+    width: 43,
+    height: 43,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 21.5,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
   },
   headerBrandIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 20,
   },
   iconBtn: {
     width: 40,

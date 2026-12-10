@@ -1,9 +1,12 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
+import { lightColors } from "./colors";
 import type { DateRange } from "./dates";
 import { formatMoney } from "./format";
 import type { ExpenseCategoryRow, PeriodTotals } from "./types";
+
+const pdf = lightColors;
 
 type PdfInput = {
   range: DateRange;
@@ -38,12 +41,12 @@ function buildHtml({ range, totals, expenseCategories, incomeCategories }: PdfIn
 <head>
   <meta charset="utf-8" />
   <style>
-    body { font-family: -apple-system, sans-serif; padding: 24px; color: #1a1a1a; }
+    body { font-family: -apple-system, sans-serif; padding: 24px; color: ${pdf.textPrimary}; }
     h1 { font-size: 20px; margin: 0 0 4px; }
-    .muted { color: #6b7078; font-size: 13px; margin-bottom: 20px; }
+    .muted { color: ${pdf.textSecondary}; font-size: 13px; margin-bottom: 20px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-    td, th { padding: 8px 0; border-bottom: 1px solid #e4e6ea; font-size: 14px; }
-    th { text-align: left; color: #6b7078; font-weight: 500; }
+    td, th { padding: 8px 0; border-bottom: 1px solid ${pdf.border}; font-size: 14px; }
+    th { text-align: left; color: ${pdf.textSecondary}; font-weight: 500; }
     .net { font-size: 22px; font-weight: 600; margin: 12px 0 20px; }
   </style>
 </head>

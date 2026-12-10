@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { categoryColors } from "../../lib/theme";
+import { categoryColors, colors } from "../../lib/theme";
 import type { ExpenseCategoryRow } from "../../lib/types";
 import { CategoryProgressRow } from "./CategoryProgressRow";
 import {
@@ -9,7 +9,6 @@ import {
   type CategorySide,
 } from "./ReportSegmentedToggle";
 
-const CARD_BORDER = "#E4E6EA";
 const TOP_N = 5;
 
 type Props = {
@@ -88,10 +87,10 @@ export function CategoryBreakdownCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.card,
     borderRadius: 18,
     borderWidth: 0.5,
-    borderColor: CARD_BORDER,
+    borderColor: colors.border,
     padding: 14,
   },
   header: {
@@ -104,18 +103,18 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: "500",
-    color: "#1a1a1a",
+    color: colors.text,
     flex: 1,
   },
   empty: {
     fontSize: 13,
-    color: "#6B7078",
+    color: colors.textSecondary,
     marginTop: 4,
   },
   showAll: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#3B6D11",
+    color: colors.primary,
     marginTop: 2,
   },
 });

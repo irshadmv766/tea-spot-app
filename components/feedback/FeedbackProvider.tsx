@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TAB_BAR_BASE_HEIGHT } from "../../lib/safe-layout";
 import { feedbackColors, feedbackRadius } from "../../lib/feedback-theme";
+import { colors } from "../../lib/theme";
 
 type SuccessState = {
   kind: "success";
@@ -207,7 +208,7 @@ export function FeedbackProvider({
                 <MaterialCommunityIcons
                   name="trash-can-outline"
                   size={18}
-                  color="#fff"
+                  color={colors.onPrimary}
                 />
                 <Text style={styles.undoText} numberOfLines={2}>
                   {snackbar.message}
@@ -268,7 +269,7 @@ export function FeedbackProvider({
                 onPress={handleDeleteConfirm}
               >
                 {deleteBusy ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                   <Text style={styles.deleteBtnText}>Delete</Text>
                 )}
@@ -400,7 +401,7 @@ const styles = StyleSheet.create({
     borderRadius: feedbackRadius.snack,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    shadowColor: "#000",
+    shadowColor: colors.textPrimary,
     shadowOpacity: 0.2,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -414,7 +415,7 @@ const styles = StyleSheet.create({
     borderRadius: feedbackRadius.snack,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    shadowColor: "#000",
+    shadowColor: colors.textPrimary,
     shadowOpacity: 0.25,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
@@ -429,13 +430,13 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: "#d8f3dc",
+    backgroundColor: colors.incomeLight,
     alignItems: "center",
     justifyContent: "center",
   },
   successText: {
     flex: 1,
-    color: "#fff",
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: "600",
   },
@@ -447,7 +448,7 @@ const styles = StyleSheet.create({
   },
   undoText: {
     flex: 1,
-    color: "#fff",
+    color: colors.onPrimary,
     fontSize: 15,
     fontWeight: "600",
   },
@@ -480,7 +481,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#d1d5db",
+    backgroundColor: colors.borderStrong,
     marginBottom: 20,
   },
   deleteIconCircle: {
@@ -513,7 +514,7 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#1a1a1a",
+    color: colors.text,
     textAlign: "center",
     marginBottom: 8,
   },
@@ -552,7 +553,7 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#fff",
+    color: colors.onPrimary,
   },
   primaryBtn: {
     backgroundColor: feedbackColors.primaryBtn,
@@ -560,19 +561,19 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#fff",
+    color: colors.onPrimary,
   },
   chooseRow: {
     width: "100%",
     paddingVertical: 16,
     alignItems: "center",
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#e5e7eb",
+    borderTopColor: colors.border,
   },
   chooseLabel: {
     fontSize: 17,
     fontWeight: "700",
-    color: "#1a1a1a",
+    color: colors.text,
   },
   chooseDestructive: {
     color: feedbackColors.delete,

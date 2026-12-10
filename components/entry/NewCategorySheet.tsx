@@ -91,7 +91,7 @@ export function NewCategorySheet({
               disabled={saving}
             >
               {saving ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <Text style={styles.saveText}>Save</Text>
               )}
@@ -165,6 +165,6 @@ const styles = StyleSheet.create({
   saveText: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#fff",
+    color: colors.onPrimary,
   },
 });

@@ -30,6 +30,7 @@ import {
   getShopSettings,
 } from "../../lib/queries";
 import { useSafeLayout } from "../../lib/safe-layout";
+import { useSplashOptional } from "../../lib/splash/SplashContext";
 import { colors } from "../../lib/theme";
 import type {
   CashBankLedger,
@@ -83,6 +84,7 @@ export function TodayScreen({
   onDataChanged,
 }: Props) {
   const feedback = useFeedback();
+  const splash = useSplashOptional();
   const { top, scrollBottom } = useSafeLayout();
   const [dateDirection, setDateDirection] = useState<
     "forward" | "back" | "none"
@@ -104,7 +106,9 @@ export function TodayScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [txVisibleCount, setTxVisibleCount] = useState(TX_PAGE_SIZE);
-  const [playEntrance] = useState(() => shouldPlayDashboardEntrance());
+  const [wantsEntrance] = useState(() => shouldPlayDashboardEntrance());
+  const playEntrance =
+    wantsEntrance && (splash?.allowDashboardEntrance ?? true);
   const knownTxKeys = useRef(new Set<string>());
   const [newTxKeys, setNewTxKeys] = useState<Set<string>>(new Set());
 
@@ -117,6 +121,10 @@ export function TodayScreen({
           month: "short",
         }).format(new Date())
       : range.label;
+
+  useEffect(() => {
+    if (!loading) splash?.notifyInitialDataReady();
+  }, [loading, splash]);
 
   useEffect(() => {
     if (!playEntrance) return;
@@ -418,7 +426,13 @@ export function TodayScreen({
     <GestureDetector gesture={panGesture}>
       <View style={styles.screen}>
         <View style={[styles.header, { paddingTop: top + 8 }]}>
-          <View style={styles.headerBrand}>
+          <View
+            ref={(node) => splash?.registerHeaderLogoNode(node)}
+            style={[
+              styles.headerBrand,
+              splash?.headerLogoHidden ? styles.headerBrandHidden : null,
+            ]}
+          >
             <Image
               source={require("../../assets/header-icon.png")}
               style={styles.headerBrandIcon}
@@ -510,6 +524,9 @@ const styles = StyleSheet.create({
     borderRadius: 21.5,
     borderWidth: 1.5,
     borderColor: colors.accent,
+  },
+  headerBrandHidden: {
+    opacity: 0,
   },
   headerBrandIcon: {
     width: 40,

@@ -1,5 +1,9 @@
-import { useMemo, useState } from "react";
-import { Modal, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { AppState, Modal, StyleSheet, View } from "react-native";
+
+import { AnimatedSplash } from "./AnimatedSplash";
+import { cancelLaunchSplash, takeLaunchSplash } from "../lib/splash/coldStart";
+import { SplashProvider } from "../lib/splash/SplashContext";
 
 import { dateToShopYmd, getRangeForDayOffset } from "../lib/dates";
 import { useSafeLayout } from "../lib/safe-layout";
@@ -36,6 +40,8 @@ function tabBarActive(tab: Tab): TabBarKey | null {
 
 export function MainApp({ userId, userEmail, onSignOut }: Props) {
   const { bottom: bottomInset } = useSafeLayout();
+  const [showAnimatedSplash] = useState(() => takeLaunchSplash());
+  const [splashMounted, setSplashMounted] = useState(showAnimatedSplash);
   const [tab, setTab] = useState<Tab>("today");
   const [refreshKey, setRefreshKey] = useState(0);
   const [dashboardDayOffset, setDashboardDayOffset] = useState(0);
@@ -86,10 +92,18 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
   const hideTabBar =
     tab === "settings" || tab === "sale" || entryModal !== null;
 
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") cancelLaunchSplash();
+    });
+    return () => sub.remove();
+  }, []);
+
   return (
-    <View style={styles.root}>
-      <View style={styles.body}>
-        {tab === "today" ? (
+    <SplashProvider showAnimatedSplash={showAnimatedSplash}>
+      <View style={styles.root}>
+        <View style={styles.body}>
+          {tab === "today" ? (
           <TodayScreen
             userId={userId}
             refreshKey={refreshKey}
@@ -126,23 +140,23 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
               setTab("today");
             }}
           />
-        ) : (
-          <ReportScreen
-            refreshKey={refreshKey}
-            onAddEntry={() => openEntry("income")}
-          />
-        )}
-      </View>
+          ) : (
+            <ReportScreen
+              refreshKey={refreshKey}
+              onAddEntry={() => openEntry("income")}
+            />
+          )}
+        </View>
 
-      {!hideTabBar ? (
+        {!hideTabBar ? (
         <FloatingTabBar
           active={tabBarActive(tab)}
           bottomInset={bottomInset}
           onPress={onTabPress}
         />
-      ) : null}
+        ) : null}
 
-      <Modal
+        <Modal
         visible={entryModal !== null}
         animationType="slide"
         presentationStyle="fullScreen"
@@ -167,8 +181,13 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
             onClose={closeEntryModal}
           />
         ) : null}
-      </Modal>
-    </View>
+        </Modal>
+
+        {splashMounted ? (
+          <AnimatedSplash onUnmount={() => setSplashMounted(false)} />
+        ) : null}
+      </View>
+    </SplashProvider>
   );
 }
 

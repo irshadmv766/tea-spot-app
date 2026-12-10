@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "platforms": [
       "android",
       "web"
@@ -17,13 +17,18 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#280a00"
+      "backgroundColor": "#FBF6EE",
+      "dark": {
+        "image": "./assets/splash-icon.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#17100B"
+      }
     },
     "android": {
       "package": "com.teaspot.billing",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#280a00"
+        "backgroundColor": "#FBF6EE"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -36,7 +41,21 @@
           "photosPermission": "Allow Teaspot Billing to choose photos for product images."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#FBF6EE",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "imageWidth": 160,
+            "backgroundColor": "#17100B"
+          }
+        }
+      ]
     ]
   }
 }

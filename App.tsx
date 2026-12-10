@@ -1,4 +1,5 @@
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
@@ -12,6 +13,7 @@ import { FeedbackProvider } from "./components/feedback/FeedbackProvider";
 import { LoginScreen } from "./components/LoginScreen";
 import { MainApp } from "./components/MainApp";
 import { assertSupabaseConfig } from "./lib/config";
+import { cancelLaunchSplash } from "./lib/splash/coldStart";
 import { TAB_BAR_BASE_HEIGHT } from "./lib/safe-layout";
 import { supabase } from "./lib/supabase";
 import { colors } from "./lib/theme";
@@ -43,6 +45,14 @@ export default function App() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (configError || !session?.user) {
+      cancelLaunchSplash();
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [ready, configError, session?.user]);
 
   if (!ready) {
     return (

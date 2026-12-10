@@ -12,10 +12,9 @@ import {
 import { FeedbackProvider } from "./components/feedback/FeedbackProvider";
 import { LoginScreen } from "./components/LoginScreen";
 import { MainApp } from "./components/MainApp";
-import { assertSupabaseConfig } from "./lib/config";
 import { cancelLaunchSplash } from "./lib/splash/coldStart";
 import { TAB_BAR_BASE_HEIGHT } from "./lib/safe-layout";
-import { supabase } from "./lib/supabase";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { colors } from "./lib/theme";
 
 export default function App() {
@@ -24,10 +23,10 @@ export default function App() {
   const [configError, setConfigError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      assertSupabaseConfig();
-    } catch (e) {
-      setConfigError(e instanceof Error ? e.message : "Invalid configuration");
+    if (!isSupabaseConfigured()) {
+      setConfigError(
+        "Supabase is not configured. For EAS builds, set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in the project's Environment variables, then rebuild."
+      );
       setReady(true);
       return;
     }

@@ -58,8 +58,23 @@ assets/
 
 ## Production APK
 
-```bash
-npx eas-cli build --platform android --profile preview
-```
+`EXPO_PUBLIC_*` values are **embedded when EAS builds** — a `.env` file on your laptop is **not** uploaded unless you configure EAS.
 
-Or local: `npx expo run:android`.
+1. In [expo.dev](https://expo.dev) → your project → **Environment variables**, add for **preview** (and production if needed):
+   - `EXPO_PUBLIC_SUPABASE_URL` (same as shop web `NEXT_PUBLIC_SUPABASE_URL`)
+   - `EXPO_PUBLIC_SUPABASE_ANON_KEY` (same as shop web `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+
+   Or via CLI:
+   ```bash
+   eas env:create --name EXPO_PUBLIC_SUPABASE_URL --value "https://YOUR_PROJECT.supabase.co" --environment preview
+   eas env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "YOUR_ANON_KEY" --environment preview --visibility secret
+   ```
+
+2. Build and install:
+   ```bash
+   eas build -p android --profile preview
+   ```
+
+Without those variables, older builds crashed on launch; new builds show a configuration error instead.
+
+Or local release: `npx expo run:android`.

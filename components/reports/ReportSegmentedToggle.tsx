@@ -4,7 +4,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import { entryAccent } from "../../lib/entry-ui";
@@ -27,7 +27,7 @@ export function ReportSegmentedToggle({ value, onChange }: Props) {
     if (segmentWidth > 0) {
       indicatorX.value = reducedMotion
         ? target * segmentWidth
-        : withSpring(target * segmentWidth, { damping: 20, stiffness: 240 });
+        : withTiming(target * segmentWidth, { duration: 250 });
     }
   }, [value, indicatorX, segmentWidth, reducedMotion]);
 

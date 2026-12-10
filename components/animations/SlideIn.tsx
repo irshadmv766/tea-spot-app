@@ -1,10 +1,11 @@
 import { useEffect, type ReactNode } from "react";
 import { type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 type Props = {
@@ -27,7 +28,10 @@ export function SlideIn({
   useEffect(() => {
     if (reducedMotion) return;
     const t = setTimeout(() => {
-      tx.value = withSpring(0, { damping: 14, stiffness: 160 });
+      tx.value = withTiming(0, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      });
     }, delayMs);
     return () => clearTimeout(t);
   }, [delayMs, fromX, reducedMotion, tx]);

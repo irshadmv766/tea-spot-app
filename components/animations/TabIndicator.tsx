@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import { colors, radius } from "../../lib/theme";
@@ -18,10 +18,7 @@ export function TabIndicator({ activeIndex, tabWidth }: Props) {
 
   useEffect(() => {
     if (activeIndex < 0 || tabWidth <= 0) return;
-    x.value = withSpring(activeIndex * tabWidth, {
-      damping: 18,
-      stiffness: 200,
-    });
+    x.value = withTiming(activeIndex * tabWidth, { duration: 250 });
   }, [activeIndex, tabWidth, x]);
 
   const style = useAnimatedStyle(() => ({

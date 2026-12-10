@@ -32,12 +32,12 @@ export function formatIndianWorklet(
 
   let sign = "";
   if (negative) {
-    sign = "-";
+    sign = "\u2212";
   } else if (showSign && value > 0) {
     sign = "+";
   }
 
-  let out = `${prefix}${sign}${grouped}`;
+  let out = `${sign}${prefix}${grouped}`;
   if (decimals > 0) {
     let fracStr = `${fracRounded}`;
     while (fracStr.length < decimals) fracStr = `0${fracStr}`;

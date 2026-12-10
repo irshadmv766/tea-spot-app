@@ -1,12 +1,12 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
-  ZoomIn,
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import { TAB_FAB_OVERHANG, FLOATING_TAB_BAR_HEIGHT } from "../lib/safe-layout";
@@ -53,29 +53,12 @@ function TabIcon({
   isActive: boolean;
   item: SideTabDef;
 }) {
-  const scale = useSharedValue(1);
-
-  useEffect(() => {
-    if (!isActive) {
-      scale.value = 1;
-      return;
-    }
-    scale.value = 0.82;
-    scale.value = withSpring(1, { damping: 10, stiffness: 260 });
-  }, [isActive, scale]);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
-    <Animated.View style={style}>
-      <MaterialCommunityIcons
-        name={isActive ? item.iconActive : item.icon}
-        size={26}
-        color={isActive ? colors.brown : colors.text}
-      />
-    </Animated.View>
+    <MaterialCommunityIcons
+      name={isActive ? item.iconActive : item.icon}
+      size={26}
+      color={isActive ? colors.brown : colors.text}
+    />
   );
 }
 
@@ -101,10 +84,7 @@ function SideTab({
       </Text>
       <View style={styles.dotSlot}>
         {isActive ? (
-          <Animated.View
-            entering={ZoomIn.springify().damping(14)}
-            style={styles.dot}
-          />
+          <Animated.View entering={FadeIn.duration(200)} style={styles.dot} />
         ) : null}
       </View>
     </Pressable>
@@ -113,23 +93,14 @@ function SideTab({
 
 export function FloatingTabBar({ active, bottomInset, onPress }: Props) {
   const addRotation = useSharedValue(0);
-  const fabScale = useSharedValue(1);
   const addActive = active === "add";
 
   const addIconStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: `${addRotation.value}deg` },
-      { scale: fabScale.value },
-    ],
+    transform: [{ rotate: `${addRotation.value}deg` }],
   }));
 
   const handleAddPress = () => {
-    addRotation.value = withSpring(addRotation.value + 90, {
-      damping: 14,
-      stiffness: 180,
-    });
-    fabScale.value = 0.92;
-    fabScale.value = withSpring(1, { damping: 11, stiffness: 280 });
+    addRotation.value = withTiming(addRotation.value + 90, { duration: 220 });
     onPress("add");
   };
 

@@ -29,9 +29,9 @@ export function DateSwitcher({
 }: Props) {
   const entering =
     direction === "forward"
-      ? FadeInRight.duration(280).springify()
+      ? FadeInRight.duration(280)
       : direction === "back"
-        ? FadeInLeft.duration(280).springify()
+        ? FadeInLeft.duration(280)
         : undefined;
   const exiting =
     direction === "forward"

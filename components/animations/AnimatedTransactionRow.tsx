@@ -53,12 +53,12 @@ export function AnimatedTransactionRow({
   });
 
   const entering = isNew
-    ? FadeInUp.springify()
-    : FadeInDown.delay(Math.min(index, 8) * 40).springify();
+    ? FadeInUp.duration(280)
+    : FadeInDown.delay(Math.min(index, 8) * 40).duration(260);
 
   return (
     <Animated.View
-      layout={LinearTransition.springify()}
+      layout={LinearTransition.duration(260)}
       entering={entering}
       exiting={FadeOutLeft.duration(220)}
       style={styles.outer}

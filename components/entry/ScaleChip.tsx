@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type Props = {
   children: ReactNode;
@@ -25,27 +18,15 @@ export function ScaleChip({
   accessibilityRole,
   accessibilityState,
 }: Props) {
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
-    <AnimatedPressable
-      style={[style, animatedStyle]}
+    <Pressable
+      style={style}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={accessibilityRole}
       accessibilityState={accessibilityState}
-      onPressIn={() => {
-        scale.value = withSpring(0.95, { damping: 16, stiffness: 400 });
-      }}
-      onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 320 });
-      }}
     >
       {children}
-    </AnimatedPressable>
+    </Pressable>
   );
 }

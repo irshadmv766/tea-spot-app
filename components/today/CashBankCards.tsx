@@ -2,14 +2,16 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, Text, View } from "react-native";
 
+import { formatDashboardRupees } from "../../lib/format";
 import { colors, dashboard, radius } from "../../lib/theme";
 import type { CashBankLedger } from "../../lib/types";
 import { AnimatedNumber } from "../animations/AnimatedNumber";
 import { FadeInRows } from "../animations/FadeInRows";
 import { FloatLoop } from "../animations/FloatLoop";
-import { Nudge } from "../animations/Nudge";
 import { PressableScale } from "../animations/PressableScale";
 import { PulseScale } from "../animations/PulseScale";
+
+const NEGATIVE_BALANCE_BORDER = "#E9A08A";
 
 type Props = {
   ledger: CashBankLedger;
@@ -20,14 +22,12 @@ export function CashBankCards({ ledger }: Props) {
     <View style={styles.row}>
       <LedgerCard
         title="Cash in hand"
-        icon="wallet-outline"
         watermark="cash-multiple"
         balance={ledger.cashBalance}
         inAmount={ledger.dayCashIn}
         outAmount={ledger.dayCashOut}
         gradient={dashboard.cashGradient}
         borderColor={dashboard.cashBorder}
-        iconBg={dashboard.cashIconBg}
         chevBg={dashboard.cashChevBg}
         tintIcon={dashboard.cashAccent}
         balanceDelay={200}
@@ -35,14 +35,12 @@ export function CashBankCards({ ledger }: Props) {
       />
       <LedgerCard
         title="In bank"
-        icon="bank-outline"
         watermark="bank"
         balance={ledger.bankBalance}
         inAmount={ledger.dayBankIn}
         outAmount={ledger.dayBankOut}
         gradient={dashboard.bankGradient}
         borderColor={dashboard.bankBorder}
-        iconBg={dashboard.bankIconBg}
         chevBg={dashboard.bankChevBg}
         tintIcon={dashboard.bankAccent}
         balanceDelay={200}
@@ -54,14 +52,12 @@ export function CashBankCards({ ledger }: Props) {
 
 function LedgerCard({
   title,
-  icon,
   watermark,
   balance,
   inAmount,
   outAmount,
   gradient,
   borderColor,
-  iconBg,
   chevBg,
   tintIcon,
   balanceDelay,
@@ -69,25 +65,27 @@ function LedgerCard({
   pulseIcon,
 }: {
   title: string;
-  icon: "wallet-outline" | "bank-outline";
   watermark: "cash-multiple" | "bank";
   balance: number;
   inAmount: number;
   outAmount: number;
   gradient: readonly [string, string];
   borderColor: string;
-  iconBg: string;
   chevBg: string;
   tintIcon: string;
   balanceDelay: number;
   floatWatermark?: boolean;
   pulseIcon?: boolean;
 }) {
+  const negative = balance < 0;
+  const resolvedBorder = negative ? NEGATIVE_BALANCE_BORDER : borderColor;
+  const amountColor = negative ? colors.expense : colors.text;
+
   const WatermarkIcon = (
     <MaterialCommunityIcons
       name={watermark}
-      size={64}
-      color={`${tintIcon}28`}
+      size={52}
+      color={`${tintIcon}40`}
     />
   );
 
@@ -97,9 +95,9 @@ function LedgerCard({
         colors={[...gradient]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.7, y: 1 }}
-        style={[styles.card, { borderColor }]}
+        style={[styles.card, { borderColor: resolvedBorder }]}
       >
-        <View style={styles.watermark}>
+        <View style={styles.watermark} pointerEvents="none">
           {floatWatermark ? (
             <FloatLoop>{WatermarkIcon}</FloatLoop>
           ) : pulseIcon ? (
@@ -108,64 +106,37 @@ function LedgerCard({
             WatermarkIcon
           )}
         </View>
-        <View style={[styles.chev, { backgroundColor: chevBg }]}>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={14}
-            color={colors.text}
-          />
+
+        <View style={styles.topRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+          <View style={[styles.chev, { backgroundColor: chevBg }]}>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={14}
+              color={colors.text}
+            />
+          </View>
         </View>
-        <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-          <MaterialCommunityIcons name={icon} size={22} color={tintIcon} />
-        </View>
-        <Text style={styles.title}>{title}</Text>
+
         <AnimatedNumber
           value={balance}
           decimals={0}
           duration={800}
           delay={balanceDelay}
-          style={styles.balance}
+          style={[styles.balance, { color: amountColor }]}
         />
-        <FadeInRows style={styles.flow} delayMs={550}>
-          <View style={styles.flowInline}>
-            <View style={styles.flowSegment}>
-              <Nudge direction="up">
-                <MaterialCommunityIcons
-                  name="arrow-up-bold"
-                  size={12}
-                  color={colors.income}
-                />
-              </Nudge>
-              <FlowAmount value={inAmount} color={colors.income} />
-            </View>
-            <View style={styles.flowSep} />
-            <View style={styles.flowSegment}>
-              <Nudge direction="down">
-                <MaterialCommunityIcons
-                  name="arrow-down-bold"
-                  size={12}
-                  color={colors.expense}
-                />
-              </Nudge>
-              <FlowAmount value={outAmount} color={colors.expense} />
-            </View>
-          </View>
+
+        <FadeInRows delayMs={550}>
+          <Text style={styles.flowLine} numberOfLines={2}>
+            <Text style={styles.flowUp}>↑ {formatDashboardRupees(inAmount)}</Text>
+            <Text style={styles.flowDot}> · </Text>
+            <Text style={styles.flowDown}>↓ {formatDashboardRupees(outAmount)}</Text>
+          </Text>
         </FadeInRows>
       </LinearGradient>
     </PressableScale>
-  );
-}
-
-function FlowAmount({ value, color }: { value: number; color: string }) {
-  return (
-    <AnimatedNumber
-      value={value}
-      decimals={0}
-      duration={700}
-      delay={600}
-      inline
-      style={[styles.flowAmount, { color }]}
-    />
   );
 }
 
@@ -190,67 +161,53 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     overflow: "hidden",
-    minHeight: 140,
+    minHeight: 132,
   },
   watermark: {
     position: "absolute",
-    right: -6,
-    bottom: -8,
+    right: 4,
+    bottom: 6,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
   chev: {
-    position: "absolute",
-    top: 12,
-    right: 12,
     width: 24,
     height: 24,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-  },
-  iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
+    flexShrink: 0,
   },
   title: {
-    fontSize: 15,
+    flex: 1,
+    fontSize: 14,
     fontWeight: "500",
     color: colors.text,
   },
   balance: {
-    fontSize: 27,
-    fontWeight: "800",
-    color: colors.text,
+    fontSize: 25,
+    fontWeight: "700",
     letterSpacing: -0.4,
-    marginTop: 2,
-    marginBottom: 8,
+    marginTop: 14,
   },
-  flow: { marginTop: 4 },
-  flowInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "nowrap",
-    columnGap: 6,
-  },
-  flowSegment: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minWidth: 0,
-  },
-  flowSep: {
-    width: 1,
-    height: 18,
-    backgroundColor: colors.text,
-    opacity: 0.5,
-    flexShrink: 0,
-  },
-  flowAmount: {
-    fontSize: 13,
+  flowLine: {
+    fontSize: 12,
     fontWeight: "600",
+    marginTop: 8,
+    lineHeight: 16,
+    maxWidth: "88%",
+  },
+  flowUp: {
+    color: colors.income,
+  },
+  flowDot: {
+    color: colors.textSecondary,
+  },
+  flowDown: {
+    color: colors.expense,
   },
 });

@@ -110,13 +110,21 @@ export function NetTodayStrip({
           <View style={styles.divider} />
           <View style={styles.amountBlock}>
             <Text style={styles.label}>{label}</Text>
-            <AnimatedNumber
-              value={displayValue}
-              showSign={!setupFocus}
-              duration={800}
-              delay={numberDelay}
-              style={[styles.amount, { color: amtColor }]}
-            />
+            <View style={styles.amountRow}>
+              {!setupFocus && net < 0 ? (
+                <Text style={[styles.amount, styles.amountSign, { color: amtColor }]}>
+                  −
+                </Text>
+              ) : null}
+              <AnimatedNumber
+                value={!setupFocus && net < 0 ? Math.abs(net) : displayValue}
+                showSign={!setupFocus && net > 0}
+                decimals={0}
+                duration={800}
+                delay={numberDelay}
+                style={[styles.amount, { color: amtColor }]}
+              />
+            </View>
           </View>
 
           <PopIn delayMs={playEntrance ? 900 : 0} enabled={playEntrance}>
@@ -200,11 +208,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.text,
   },
+  amountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    marginTop: 2,
+  },
   amount: {
     fontSize: 28,
     fontWeight: "800",
     letterSpacing: -0.5,
-    marginTop: 2,
+  },
+  amountSign: {
+    marginRight: 1,
   },
   badge: {
     flexDirection: "row",

@@ -1,11 +1,12 @@
 import { useEffect, type ReactNode } from "react";
 import { type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 type Direction = "up-right" | "down-left" | "up" | "down";
@@ -32,21 +33,31 @@ export function Nudge({
   useEffect(() => {
     if (reducedMotion) return;
     const d = distance;
+    const ease = Easing.out(Easing.cubic);
     if (direction === "up-right") {
-      tx.value = withDelay(delayMs, withSpring(d, { damping: 8 }));
-      ty.value = withDelay(delayMs, withSpring(-d, { damping: 8 }));
+      tx.value = withDelay(delayMs, withTiming(d, { duration: 180, easing: ease }));
+      ty.value = withDelay(
+        delayMs,
+        withTiming(-d, { duration: 180, easing: ease })
+      );
     } else if (direction === "down-left") {
-      tx.value = withDelay(delayMs, withSpring(-d, { damping: 8 }));
-      ty.value = withDelay(delayMs, withSpring(d, { damping: 8 }));
+      tx.value = withDelay(
+        delayMs,
+        withTiming(-d, { duration: 180, easing: ease })
+      );
+      ty.value = withDelay(delayMs, withTiming(d, { duration: 180, easing: ease }));
     } else if (direction === "up") {
-      ty.value = withDelay(delayMs, withSpring(-d, { damping: 8 }));
+      ty.value = withDelay(
+        delayMs,
+        withTiming(-d, { duration: 180, easing: ease })
+      );
     } else {
-      ty.value = withDelay(delayMs, withSpring(d, { damping: 8 }));
+      ty.value = withDelay(delayMs, withTiming(d, { duration: 180, easing: ease }));
     }
-    const settle = delayMs + 280;
+    const settle = delayMs + 220;
     const t = setTimeout(() => {
-      tx.value = withSpring(0, { damping: 10 });
-      ty.value = withSpring(0, { damping: 10 });
+      tx.value = withTiming(0, { duration: 160, easing: ease });
+      ty.value = withTiming(0, { duration: 160, easing: ease });
     }, settle);
     return () => clearTimeout(t);
   }, [direction, distance, delayMs, reducedMotion, tx, ty]);

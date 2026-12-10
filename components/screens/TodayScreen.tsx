@@ -16,6 +16,11 @@ import {
   formatDashboardDayLabel,
   getRangeForDayOffset,
 } from "../../lib/dates";
+import {
+  countSalesEntries,
+  salesTotalFromLedger,
+  salesVsYesterdayPercent,
+} from "../../lib/dashboard-entries";
 import { formatMoney } from "../../lib/format";
 import {
   createManualEntry,
@@ -105,6 +110,14 @@ export function TodayScreen({
   const [net, setNet] = useState(0);
   const [expenseOut, setExpenseOut] = useState(0);
   const [salesTotal, setSalesTotal] = useState(0);
+  const [salesEntryCount, setSalesEntryCount] = useState(0);
+  const [salesVsYesterdayPct, setSalesVsYesterdayPct] = useState<number | null>(
+    null
+  );
+  const [expenseEntryCount, setExpenseEntryCount] = useState(0);
+  const [topExpenseCategory, setTopExpenseCategory] = useState<string | null>(
+    null
+  );
   const [shopPhase, setShopPhase] = useState<ShopPhase>("pre_opening");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -133,21 +146,34 @@ export function TodayScreen({
 
   const load = useCallback(async () => {
     const r = getRangeForDayOffset(dayOffset);
-    const [list, totals, categories, settings, cashBankLedger] =
+    const prevRange = getRangeForDayOffset(dayOffset - 1);
+    const [list, totals, categories, settings, cashBankLedger, prevLedger] =
       await Promise.all([
         getDayTransactions(r),
         getPeriodTotals(r),
         getExpenseByCategory(r),
         getShopSettings(),
         getCashBankLedger(r),
+        getCashBankLedger(prevRange),
       ]);
     setRows(list);
     setBreakdown(categories);
     setLedger(cashBankLedger);
-    const totalSales =
-      cashBankLedger.dayCashIn + cashBankLedger.dayBankIn;
+    const totalSales = salesTotalFromLedger(
+      cashBankLedger.dayCashIn,
+      cashBankLedger.dayBankIn
+    );
     setSalesTotal(totalSales);
+    setSalesEntryCount(countSalesEntries(list));
+    setSalesVsYesterdayPct(
+      salesVsYesterdayPercent(
+        totalSales,
+        salesTotalFromLedger(prevLedger.dayCashIn, prevLedger.dayBankIn)
+      )
+    );
     setExpenseOut(totals.expensesTotal);
+    setExpenseEntryCount(totals.expensesCount);
+    setTopExpenseCategory(categories[0]?.name ?? null);
     setNet(totalSales - totals.expensesTotal);
     setShopPhase(settings?.shop_phase === "open" ? "open" : "pre_opening");
   }, [dayOffset]);
@@ -374,6 +400,10 @@ export function TodayScreen({
         <TotalsRow
           salesTotal={salesTotal}
           expenseTotal={expenseOut}
+          salesEntryCount={salesEntryCount}
+          salesVsYesterdayPct={salesVsYesterdayPct}
+          expenseEntryCount={expenseEntryCount}
+          topExpenseCategory={topExpenseCategory}
           onPressExpense={
             onAddEntry ? () => onAddEntry("expense") : undefined
           }

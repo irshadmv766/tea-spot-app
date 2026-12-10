@@ -12,7 +12,6 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -162,10 +161,7 @@ export function AnimatedSplash({ onUnmount }: Props) {
       return () => clearTimeout(t);
     }
 
-    logoScale.value = withSequence(
-      withSpring(1.08, { damping: 10, stiffness: 120 }),
-      withSpring(1, { damping: 10, stiffness: 120 })
-    );
+    logoScale.value = withTiming(1, { duration: 450, easing: Easing.out(Easing.cubic) });
 
     ringProgress.value = withDelay(
       200,

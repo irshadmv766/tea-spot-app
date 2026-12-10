@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import { radius } from "../../lib/theme";
@@ -44,7 +45,10 @@ function Bar({
     height.value = 0;
     height.value = withDelay(
       index * 90,
-      withSpring(fullHeight, { damping: 12, stiffness: 140 })
+      withTiming(fullHeight, {
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
+      })
     );
   }, [fullHeight, height, index, reducedMotion]);
 

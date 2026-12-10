@@ -5,19 +5,28 @@ import { StyleSheet, Text, View } from "react-native";
 import { colors, dashboard, radius } from "../../lib/theme";
 import { AnimatedNumber } from "../animations/AnimatedNumber";
 import { GrowBars } from "../animations/GrowBars";
-import { Nudge } from "../animations/Nudge";
 import { PressableScale } from "../animations/PressableScale";
 import { SlideIn } from "../animations/SlideIn";
+
+const NEGATIVE_BALANCE_BORDER = "#E9A08A";
 
 type Props = {
   salesTotal: number;
   expenseTotal: number;
+  salesEntryCount: number;
+  salesVsYesterdayPct: number | null;
+  expenseEntryCount: number;
+  topExpenseCategory: string | null;
   onPressExpense?: () => void;
 };
 
 export function TotalsRow({
   salesTotal,
   expenseTotal,
+  salesEntryCount,
+  salesVsYesterdayPct,
+  expenseEntryCount,
+  topExpenseCategory,
   onPressExpense,
 }: Props) {
   return (
@@ -26,47 +35,74 @@ export function TotalsRow({
         label="Total sales"
         amount={salesTotal}
         variant="sales"
-        icon="arrow-top-right"
         watermark="chart"
         amountDelay={100}
+        context={salesContextLine(salesEntryCount, salesVsYesterdayPct)}
+        contextColor={colors.income}
       />
       <TotalCard
         label="Total expense"
         amount={expenseTotal}
         variant="expense"
-        icon="arrow-bottom-left"
         watermark="cart"
         amountDelay={150}
         onPress={onPressExpense}
+        context={expenseContextLine(
+          expenseTotal,
+          expenseEntryCount,
+          topExpenseCategory
+        )}
+        contextColor={colors.expense}
       />
     </View>
   );
+}
+
+function salesContextLine(count: number, pct: number | null): string {
+  const entries = `${count} ${count === 1 ? "entry" : "entries"}`;
+  if (pct === null) return entries;
+  const sign = pct > 0 ? "+" : "";
+  return `${entries} · ${sign}${pct}% vs yesterday`;
+}
+
+function expenseContextLine(
+  total: number,
+  count: number,
+  topCategory: string | null
+): string {
+  if (total <= 0) return "No expenses yet";
+  const entries = `${count} ${count === 1 ? "entry" : "entries"}`;
+  if (topCategory) return `${entries} · top: ${topCategory}`;
+  return entries;
 }
 
 function TotalCard({
   label,
   amount,
   variant,
-  icon,
   watermark,
   amountDelay,
+  context,
+  contextColor,
   onPress,
 }: {
   label: string;
   amount: number;
   variant: "sales" | "expense";
-  icon: "arrow-top-right" | "arrow-bottom-left";
   watermark: "chart" | "cart";
   amountDelay: number;
+  context: string;
+  contextColor: string;
   onPress?: () => void;
 }) {
   const isSales = variant === "sales";
   const gradient = isSales ? dashboard.salesGradient : dashboard.expenseGradient;
   const borderColor = isSales ? dashboard.salesBorder : dashboard.expenseBorder;
-  const iconBg = isSales ? dashboard.salesIconBg : dashboard.expenseIconBg;
   const chevBg = isSales ? dashboard.salesChevBg : dashboard.expenseChevBg;
   const accent = isSales ? dashboard.salesAccent : dashboard.expenseAccent;
-  const labelColor = isSales ? accent : colors.text;
+  const negative = amount < 0;
+  const resolvedBorder = negative ? NEGATIVE_BALANCE_BORDER : borderColor;
+  const amountColor = negative ? colors.expense : accent;
 
   return (
     <PressableScale style={styles.cardOuter} onPress={onPress}>
@@ -74,41 +110,46 @@ function TotalCard({
         colors={[...gradient]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.7, y: 1 }}
-        style={[styles.card, { borderColor }]}
+        style={[styles.card, { borderColor: resolvedBorder }]}
       >
         {watermark === "chart" ? (
-          <View style={styles.watermark}>
-            <GrowBars color={`${accent}44`} />
+          <View style={styles.watermark} pointerEvents="none">
+            <GrowBars color={`${accent}40`} />
           </View>
         ) : (
           <SlideIn style={styles.watermark}>
             <MaterialCommunityIcons
               name="cart-outline"
-              size={72}
-              color={`${colors.expense}22`}
+              size={52}
+              color={`${colors.expense}40`}
             />
           </SlideIn>
         )}
-        <View style={[styles.chev, { backgroundColor: chevBg }]}>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={14}
-            color={colors.text}
-          />
+
+        <View style={styles.topRow}>
+          <Text style={styles.label} numberOfLines={1}>
+            {label}
+          </Text>
+          <View style={[styles.chev, { backgroundColor: chevBg }]}>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={14}
+              color={colors.text}
+            />
+          </View>
         </View>
-        <Nudge
-          direction={isSales ? "up-right" : "down-left"}
-          style={[styles.iconWrap, { backgroundColor: iconBg }]}
-        >
-          <MaterialCommunityIcons name={icon} size={18} color={accent} />
-        </Nudge>
-        <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
+
         <AnimatedNumber
           value={amount}
+          decimals={0}
           duration={800}
           delay={amountDelay}
-          style={[styles.amount, { color: accent }]}
+          style={[styles.amount, { color: amountColor }]}
         />
+
+        <Text style={[styles.context, { color: contextColor }]} numberOfLines={2}>
+          {context}
+        </Text>
       </LinearGradient>
     </PressableScale>
   );
@@ -136,40 +177,46 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderWidth: 1,
     overflow: "hidden",
-    minHeight: 140,
+    minHeight: 132,
   },
   watermark: {
     position: "absolute",
-    right: -2,
-    bottom: -4,
+    right: 2,
+    bottom: 4,
+    opacity: 0.9,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingRight: 0,
   },
   chev: {
-    position: "absolute",
-    top: 12,
-    right: 12,
     width: 24,
     height: 24,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-  },
-  iconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
+    flexShrink: 0,
   },
   label: {
-    fontSize: 15,
+    flex: 1,
+    fontSize: 14,
     fontWeight: "500",
-    marginTop: 0,
+    color: colors.text,
   },
   amount: {
-    fontSize: 27,
-    fontWeight: "800",
+    fontSize: 25,
+    fontWeight: "700",
     letterSpacing: -0.4,
-    marginTop: 2,
+    marginTop: 14,
+  },
+  context: {
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 8,
+    lineHeight: 16,
+    maxWidth: "88%",
   },
 });

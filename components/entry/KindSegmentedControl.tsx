@@ -6,7 +6,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 
@@ -40,7 +39,7 @@ export function KindSegmentedControl({
     if (segmentWidth > 0) {
       indicatorX.value = reducedMotion
         ? target * segmentWidth
-        : withSpring(target * segmentWidth, { damping: 18, stiffness: 220 });
+        : withTiming(target * segmentWidth, { duration: 250 });
     }
   }, [kind, progress, indicatorX, segmentWidth, reducedMotion]);
 

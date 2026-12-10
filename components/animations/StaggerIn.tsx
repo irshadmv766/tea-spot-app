@@ -13,7 +13,7 @@ export function StaggerIn({ index, animate = true, children }: Props) {
   }
   return (
     <Animated.View
-      entering={FadeInDown.delay(index * 70).springify().damping(18)}
+      entering={FadeInDown.delay(index * 70).duration(320)}
     >
       {children}
     </Animated.View>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useReducedMotion } from "react-native-reanimated";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 type Props = {
   children: ReactNode;
@@ -14,9 +14,7 @@ export function PopIn({ children, delayMs = 0, enabled = true }: Props) {
     return <>{children}</>;
   }
   return (
-    <Animated.View
-      entering={ZoomIn.delay(delayMs).springify().damping(10)}
-    >
+    <Animated.View entering={FadeIn.delay(delayMs).duration(300)}>
       {children}
     </Animated.View>
   );

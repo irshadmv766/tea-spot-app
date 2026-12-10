@@ -18,7 +18,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 
@@ -283,10 +282,6 @@ export function EntryScreen({
   function pulseAmount() {
     if (reducedMotion) return;
     amountScale.value = 1;
-    amountScale.value = withSequence(
-      withSpring(1.06, { damping: 10, stiffness: 380 }),
-      withSpring(1, { damping: 12, stiffness: 320 })
-    );
   }
 
   function shakeAmount() {

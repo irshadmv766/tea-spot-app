@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
+import { createElement, useRef, type ChangeEvent } from "react";
 import { useState } from "react";
 import {
   Modal,
@@ -29,7 +30,72 @@ type Props = {
   maximumDate?: string;
 };
 
-export function DateField({
+function DateFieldWeb({
+  label,
+  valueYmd,
+  onChangeYmd,
+  minimumDate,
+  maximumDate,
+}: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const maxYmd = maximumDate ?? shopTodayYmd();
+
+  function openPicker() {
+    const el = inputRef.current;
+    if (!el) return;
+    if (typeof el.showPicker === "function") {
+      el.showPicker();
+    } else {
+      el.click();
+    }
+  }
+
+  return (
+    <View style={styles.wrap}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.webInputWrap}>
+        <Pressable
+          onPress={openPicker}
+          style={({ pressed }) => [styles.trigger, pressed && styles.triggerPressed]}
+          accessibilityRole="button"
+        >
+          <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+          <Text style={styles.value}>{formatDayShortFromYmd(valueYmd)}</Text>
+          <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
+        </Pressable>
+        {createElement("input", {
+          ref: inputRef,
+          type: "date",
+          value: valueYmd,
+          min: minimumDate,
+          max: maxYmd,
+          "aria-label": label,
+          onChange: (event: ChangeEvent<HTMLInputElement>) => {
+            const next = event.target.value;
+            if (next) onChangeYmd(next);
+          },
+          style: {
+            position: "absolute",
+            opacity: 0,
+            width: 1,
+            height: 1,
+            pointerEvents: "none",
+          },
+        })}
+      </View>
+    </View>
+  );
+}
+
+export function DateField(props: Props) {
+  if (Platform.OS === "web") {
+    return <DateFieldWeb {...props} />;
+  }
+
+  return <DateFieldNative {...props} />;
+}
+
+function DateFieldNative({
   label,
   valueYmd,
   onChangeYmd,
@@ -133,6 +199,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginBottom: 6,
   },
+  webInputWrap: { position: "relative" },
   trigger: {
     flexDirection: "row",
     alignItems: "center",

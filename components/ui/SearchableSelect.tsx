@@ -121,7 +121,8 @@ export function SearchableSelect<T extends string = string>({
               autoCapitalize="none"
               clearButtonMode={Platform.OS === "ios" ? "while-editing" : "never"}
             />
-            {query.length > 0 && Platform.OS === "android" ? (
+            {query.length > 0 &&
+            (Platform.OS === "android" || Platform.OS === "web") ? (
               <Pressable onPress={() => setQuery("")} hitSlop={8}>
                 <Ionicons
                   name="close-circle"

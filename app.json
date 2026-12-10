@@ -7,8 +7,13 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "platforms": [
-      "android"
+      "android",
+      "web"
     ],
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    },
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -28,8 +33,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Allow Teaspot Billing to photograph receipts for expense scanning.",
-          "photosPermission": "Allow Teaspot Billing to choose receipt photos for expense scanning."
+          "photosPermission": "Allow Teaspot Billing to choose photos for product images."
         }
       ]
     ]

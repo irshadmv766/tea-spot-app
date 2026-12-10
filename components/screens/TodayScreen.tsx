@@ -16,11 +16,7 @@ import {
   formatDashboardDayLabel,
   getRangeForDayOffset,
 } from "../../lib/dates";
-import {
-  countSalesEntries,
-  salesTotalFromLedger,
-  salesVsYesterdayPercent,
-} from "../../lib/dashboard-entries";
+import { salesTotalFromLedger } from "../../lib/dashboard-entries";
 import { formatMoney } from "../../lib/format";
 import {
   createManualEntry,
@@ -48,6 +44,7 @@ import type {
   ShopPhase,
 } from "../../lib/types";
 import { useFeedback } from "../feedback/FeedbackProvider";
+import { useToast } from "../feedback/ToastProvider";
 import { AnimatedTransactionRow } from "../animations/AnimatedTransactionRow";
 import { DashboardSkeleton } from "../animations/DashboardSkeleton";
 import { DateSwitcher } from "../animations/DateSwitcher";
@@ -92,6 +89,7 @@ export function TodayScreen({
   onDataChanged,
 }: Props) {
   const feedback = useFeedback();
+  const toast = useToast();
   const splash = useSplashOptional();
   const { top, scrollBottom } = useSafeLayout();
   const [dateDirection, setDateDirection] = useState<
@@ -110,10 +108,6 @@ export function TodayScreen({
   const [net, setNet] = useState(0);
   const [expenseOut, setExpenseOut] = useState(0);
   const [salesTotal, setSalesTotal] = useState(0);
-  const [salesEntryCount, setSalesEntryCount] = useState(0);
-  const [salesVsYesterdayPct, setSalesVsYesterdayPct] = useState<number | null>(
-    null
-  );
   const [expenseEntryCount, setExpenseEntryCount] = useState(0);
   const [topExpenseCategory, setTopExpenseCategory] = useState<string | null>(
     null
@@ -146,15 +140,13 @@ export function TodayScreen({
 
   const load = useCallback(async () => {
     const r = getRangeForDayOffset(dayOffset);
-    const prevRange = getRangeForDayOffset(dayOffset - 1);
-    const [list, totals, categories, settings, cashBankLedger, prevLedger] =
+    const [list, totals, categories, settings, cashBankLedger] =
       await Promise.all([
         getDayTransactions(r),
         getPeriodTotals(r),
         getExpenseByCategory(r),
         getShopSettings(),
         getCashBankLedger(r),
-        getCashBankLedger(prevRange),
       ]);
     setRows(list);
     setBreakdown(categories);
@@ -164,13 +156,6 @@ export function TodayScreen({
       cashBankLedger.dayBankIn
     );
     setSalesTotal(totalSales);
-    setSalesEntryCount(countSalesEntries(list));
-    setSalesVsYesterdayPct(
-      salesVsYesterdayPercent(
-        totalSales,
-        salesTotalFromLedger(prevLedger.dayCashIn, prevLedger.dayBankIn)
-      )
-    );
     setExpenseOut(totals.expensesTotal);
     setExpenseEntryCount(totals.expensesCount);
     setTopExpenseCategory(categories[0]?.name ?? null);
@@ -321,9 +306,11 @@ export function TodayScreen({
           }
           await load();
           onDataChanged();
-          feedback.undo(
-            kind === "expense" ? "Expense deleted" : "Income deleted",
-            async () => {
+          toast.show({
+            message:
+              kind === "expense" ? "Entry deleted" : "Entry deleted",
+            tone: kind === "expense" ? "expense" : "income",
+            onUndo: async () => {
               await createManualEntry(kind, userId, {
                 title: record.title,
                 amount: record.amount,
@@ -333,11 +320,8 @@ export function TodayScreen({
               });
               await load();
               onDataChanged();
-              feedback.success(
-                kind === "expense" ? "Expense restored" : "Income restored"
-              );
-            }
-          );
+            },
+          });
         } catch (e) {
           feedback.error(
             "Couldn't delete",
@@ -400,8 +384,6 @@ export function TodayScreen({
         <TotalsRow
           salesTotal={salesTotal}
           expenseTotal={expenseOut}
-          salesEntryCount={salesEntryCount}
-          salesVsYesterdayPct={salesVsYesterdayPct}
           expenseEntryCount={expenseEntryCount}
           topExpenseCategory={topExpenseCategory}
           onPressExpense={
@@ -495,6 +477,7 @@ export function TodayScreen({
           <Animated.FlatList
             data={visibleRows}
             keyExtractor={(item) => `${item.kind}-${item.id}`}
+            style={styles.txList}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={refresh} />
@@ -582,6 +565,7 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 5,
   },
+  txList: { backgroundColor: "transparent" },
   scroll: { paddingHorizontal: 16 },
   scrollEmpty: { flexGrow: 1 },
   txLoader: { marginVertical: 16 },

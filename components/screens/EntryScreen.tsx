@@ -28,11 +28,15 @@ import {
   sanitizeAmountRaw,
 } from "../../lib/entry-amount";
 import {
-  getLastPaymentId,
-  getRecentCategoryIds,
-  setLastPaymentId,
-  touchRecentCategory,
-} from "../../lib/entry-preferences";
+  invalidateEntryUsageCache,
+  loadKindUsageStats,
+  preferredPaymentId,
+  sortCategoriesByUsage,
+  sortPaymentChipsByUsage,
+  type KindUsageStats,
+} from "../../lib/entry-usage";
+import { setLastPaymentId, touchRecentCategory } from "../../lib/entry-preferences";
+import type { EntrySavedPayload } from "../../lib/entry-save";
 import { accentForKind, categoryIconForName, entryAccent } from "../../lib/entry-ui";
 import { AppScreenBackdrop } from "../ui/AppScreenBackdrop";
 import {
@@ -56,7 +60,6 @@ import {
   paymentIdForChip,
   type PaymentChipKey,
 } from "../../lib/payment-chips";
-import { pickDefaultCashPaymentId } from "../../lib/payment-bucket";
 import { useSafeLayout } from "../../lib/safe-layout";
 import { colors, shared } from "../../lib/theme";
 import type { CategoryRow, EntryKind, PaymentRow } from "../../lib/types";
@@ -75,7 +78,7 @@ type Props = {
   editId?: string | null;
   dashboardDayOffset?: number;
   defaultDateYmd: string;
-  onSaved: () => void;
+  onSaved: (payload?: EntrySavedPayload) => void;
   onClose?: () => void;
 };
 
@@ -101,10 +104,9 @@ export function EntryScreen({
   const [noteOpen, setNoteOpen] = useState(false);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
-  const [recentCategoryIds, setRecentCategoryIds] = useState<string[]>([]);
+  const [usageStats, setUsageStats] = useState<KindUsageStats | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [entryDateYmd, setEntryDateYmd] = useState(defaultDateYmd);
   const [entryDateIso, setEntryDateIso] = useState<string | null>(null);
   const [amountHint, setAmountHint] = useState<string | null>(null);
@@ -139,17 +141,18 @@ export function EntryScreen({
   }, []);
 
   const sortedCategories = useMemo(() => {
-    const byId = new Map(categories.map((c) => [c.id, c]));
-    const ordered: CategoryRow[] = [];
-    for (const id of recentCategoryIds) {
-      const row = byId.get(id);
-      if (row) ordered.push(row);
-    }
-    for (const c of categories) {
-      if (!recentCategoryIds.includes(c.id)) ordered.push(c);
-    }
-    return ordered;
-  }, [categories, recentCategoryIds]);
+    if (!usageStats) return [...categories].sort((a, b) => a.name.localeCompare(b.name));
+    return sortCategoriesByUsage(categories, usageStats);
+  }, [categories, usageStats]);
+
+  const sortedPaymentChips = useMemo(() => {
+    const order = usageStats
+      ? sortPaymentChipsByUsage(usageStats)
+      : (["cash", "upi", "bank"] as const);
+    return order
+      .map((key) => PAYMENT_CHIPS.find((c) => c.key === key))
+      .filter((c): c is (typeof PAYMENT_CHIPS)[number] => Boolean(c));
+  }, [usageStats]);
 
   useEffect(() => {
     kindProgress.value = withTiming(kind === "income" ? 0 : 1, { duration: 250 });
@@ -167,32 +170,19 @@ export function EntryScreen({
     }
   }, [defaultDateYmd, editId, applyEntryDateYmd]);
 
-  const resolveDefaultPayment = useCallback(
-    async (k: EntryKind, list: PaymentRow[]) => {
-      const remembered = await getLastPaymentId(k);
-      if (remembered && list.some((p) => p.id === remembered)) {
-        return remembered;
-      }
-      if (k === "expense") {
-        return pickDefaultCashPaymentId(list);
-      }
-      const cashId = paymentIdForChip(list, "cash");
-      return cashId || list[0]?.id || "";
-    },
-    []
-  );
-
   const refreshCatalog = useCallback(async () => {
     setLoadingCatalog(true);
     try {
-      const data = await loadEntryCatalog(kind);
-      const recent = await getRecentCategoryIds(kind);
+      const [data, stats] = await Promise.all([
+        loadEntryCatalog(kind),
+        loadKindUsageStats(kind),
+      ]);
       setCategories(data.categories);
       setPayments(data.payments);
-      setRecentCategoryIds(recent);
+      setUsageStats(stats);
       if (!isEdit) {
         setCategoryId("");
-        setPaymentId(await resolveDefaultPayment(kind, data.payments));
+        setPaymentId(preferredPaymentId(kind, data.payments, stats));
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not load options.";
@@ -200,7 +190,7 @@ export function EntryScreen({
     } finally {
       setLoadingCatalog(false);
     }
-  }, [kind, isEdit, resolveDefaultPayment, feedback]);
+  }, [kind, isEdit, feedback]);
 
   useEffect(() => {
     refreshCatalog();
@@ -225,9 +215,11 @@ export function EntryScreen({
         setAmountRaw(amountRawFromNumber(record.amount));
         setCategoryId(record.category_id ?? "");
         const catalog = await loadEntryCatalog(kind);
+        const stats = await loadKindUsageStats(kind);
+        setUsageStats(stats);
         setPaymentId(
           record.payment_method_id ??
-            (await resolveDefaultPayment(kind, catalog.payments))
+            preferredPaymentId(kind, catalog.payments, stats)
         );
         setNote(record.description ?? "");
         setNoteOpen(Boolean(record.description?.trim()));
@@ -249,7 +241,7 @@ export function EntryScreen({
     return () => {
       cancelled = true;
     };
-  }, [editId, kind, resolveDefaultPayment, feedback, applyEntryDateYmd]);
+  }, [editId, kind, feedback, applyEntryDateYmd]);
 
   const amountColorStyle = useAnimatedStyle(() => ({
     color: interpolateColor(
@@ -329,7 +321,9 @@ export function EntryScreen({
     setNoteOpen(false);
     setCategoryId("");
     setAmountHint(null);
-    void resolveDefaultPayment(kind, payments).then(setPaymentId);
+    if (usageStats) {
+      setPaymentId(preferredPaymentId(kind, payments, usageStats));
+    }
   }
 
   async function onCategoryCreated(name: string) {
@@ -378,10 +372,12 @@ export function EntryScreen({
           note: note || null,
           entryDate,
         });
+        invalidateEntryUsageCache(kind);
+        onSaved({ mode: "update", kind });
       } else {
         const entryDate =
           entryDateIso ?? ymdToDate(entryDateYmd).toISOString();
-        await createManualEntry(kind, userId, {
+        const entryId = await createManualEntry(kind, userId, {
           title: resolvedTitle,
           amount: parsed,
           categoryId: categoryId || null,
@@ -390,18 +386,13 @@ export function EntryScreen({
           entryDate,
         });
         resetForm();
+        invalidateEntryUsageCache(kind);
+        onSaved({ mode: "create", kind, amount: parsed, entryId });
       }
 
       if (categoryId) await touchRecentCategory(kind, categoryId);
       if (paymentId) await setLastPaymentId(kind, paymentId);
-
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      setSaveSuccess(true);
-      setTimeout(() => {
-        setSaveSuccess(false);
-        setSaving(false);
-        onSaved();
-      }, 520);
+      setSaving(false);
       return;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not save.";
@@ -427,10 +418,7 @@ export function EntryScreen({
           } else {
             await deleteManualIncome(editId);
           }
-          feedback.success(
-            kind === "expense" ? "Expense deleted" : "Income deleted"
-          );
-          onSaved();
+          onSaved({ mode: "deleted", kind });
         } catch (e) {
           feedback.error(
             "Couldn't delete",
@@ -656,7 +644,7 @@ export function EntryScreen({
             <View style={styles.fieldBlock}>
               <Text style={styles.fieldLabel}>Paid via</Text>
               <View style={styles.payRow}>
-                {PAYMENT_CHIPS.map((chip) => {
+                {sortedPaymentChips.map((chip) => {
                   const selected = selectedPaymentChip === chip.key;
                   const iconName =
                     chip.icon === "cash"
@@ -728,18 +716,12 @@ export function EntryScreen({
             <ScaleChip
               style={[styles.saveBtn, saving && styles.btnDisabled]}
               onPress={save}
-              disabled={saving || saveSuccess}
+              disabled={saving}
               accessibilityRole="button"
             >
               <Animated.View style={[styles.saveBtnInner, saveBtnBgStyle]}>
-                {saving && !saveSuccess ? (
+                {saving ? (
                   <ActivityIndicator color={colors.onPrimary} />
-                ) : saveSuccess ? (
-                  <MaterialCommunityIcons
-                    name="check"
-                    size={26}
-                    color={colors.onPrimary}
-                  />
                 ) : (
                   <Text style={styles.saveBtnText} numberOfLines={1}>
                     {saveLabel}

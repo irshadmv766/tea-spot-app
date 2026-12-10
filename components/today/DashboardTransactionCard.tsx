@@ -4,9 +4,11 @@ import type { ComponentProps } from "react";
 
 import { formatMoney } from "../../lib/format";
 import { ledgerBucketFromLabels } from "../../lib/payment-bucket";
-import { colors, radius } from "../../lib/theme";
+import { colors } from "../../lib/theme";
 import type { DayTransactionRow } from "../../lib/types";
 import { PressableScale } from "../animations/PressableScale";
+
+const ROW_RADIUS = 18;
 
 type Props = {
   item: DayTransactionRow;
@@ -59,6 +61,10 @@ function transactionVisual(item: DayTransactionRow): {
   };
 }
 
+function tagDuplicatesTitle(tag: string, title: string): boolean {
+  return tag.trim().toLowerCase() === title.trim().toLowerCase();
+}
+
 export function DashboardTransactionCard({ item, onLongPress }: Props) {
   const isExpense = item.kind === "expense";
   const saleLikeIncome =
@@ -72,6 +78,7 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
         : "Income";
 
   const paymentLabel = item.paymentName ?? null;
+  const showKindTag = !tagDuplicatesTitle(kindLabel, item.title);
 
   const visual = transactionVisual(item);
 
@@ -91,9 +98,11 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
       <View style={styles.body}>
         <Text style={styles.title}>{item.title}</Text>
         <View style={styles.tagRow}>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>{kindLabel}</Text>
-          </View>
+          {showKindTag ? (
+            <View style={styles.tag}>
+              <Text style={styles.tagText}>{kindLabel}</Text>
+            </View>
+          ) : null}
           {paymentLabel ? (
             <View style={styles.tag}>
               <Text style={styles.tagText}>{paymentLabel}</Text>
@@ -114,37 +123,43 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
   );
 }
 
+export const dashboardTransactionRowRadius = ROW_RADIUS;
+
 const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
+    backgroundColor: colors.surface,
+    borderRadius: ROW_RADIUS,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 0.5,
+    borderColor: colors.border,
     gap: 12,
+    shadowColor: colors.shadowTint,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
-  body: { flex: 1 },
+  body: { flex: 1, justifyContent: "center" },
   title: {
     fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-    marginBottom: 6,
+    fontWeight: "600",
+    color: colors.textPrimary,
   },
-  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
   tag: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.pill,
+    borderRadius: 22,
     backgroundColor: colors.tagNeutral,
   },
   tagText: {

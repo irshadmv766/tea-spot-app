@@ -13,7 +13,10 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { DashboardTransactionCard } from "../today/DashboardTransactionCard";
+import {
+  DashboardTransactionCard,
+  dashboardTransactionRowRadius,
+} from "../today/DashboardTransactionCard";
 import { PressableScale } from "./PressableScale";
 import { colors } from "../../lib/theme";
 import type { DayTransactionRow } from "../../lib/types";
@@ -26,6 +29,8 @@ type Props = {
   onDelete: () => void;
   onLongPress: () => void;
 };
+
+const ROW_RADIUS = dashboardTransactionRowRadius;
 
 export function AnimatedTransactionRow({
   item,
@@ -45,10 +50,11 @@ export function AnimatedTransactionRow({
   }, [flash, isNew]);
 
   const bgStyle = useAnimatedStyle(() => {
-    const base = colors.card;
+    const base = colors.surface;
     const tint = isExpense ? colors.expenseMuted : colors.incomeMuted;
     return {
       backgroundColor: interpolateColor(flash.value, [0, 1], [base, tint]),
+      borderRadius: ROW_RADIUS,
     };
   });
 
@@ -66,6 +72,8 @@ export function AnimatedTransactionRow({
       <ReanimatedSwipeable
         friction={2}
         rightThreshold={48}
+        containerStyle={styles.swipeContainer}
+        childrenContainerStyle={styles.swipeChild}
         renderRightActions={() => (
           <View style={styles.actions}>
             <PressableScale style={styles.editBtn} onPress={onEdit}>
@@ -96,11 +104,23 @@ export function AnimatedTransactionRow({
 }
 
 const styles = StyleSheet.create({
-  outer: { marginBottom: 0 },
+  outer: { marginBottom: 10 },
+  swipeContainer: {
+    backgroundColor: "transparent",
+    borderRadius: ROW_RADIUS,
+    overflow: "hidden",
+  },
+  swipeChild: {
+    backgroundColor: "transparent",
+    borderRadius: ROW_RADIUS,
+    overflow: "hidden",
+  },
   actions: {
     flexDirection: "row",
     height: "100%",
     alignItems: "stretch",
+    borderRadius: ROW_RADIUS,
+    overflow: "hidden",
   },
   editBtn: {
     width: 72,
@@ -108,8 +128,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    borderTopRightRadius: 0,
-    borderBottomRightRadius: 0,
   },
   deleteBtn: {
     width: 72,
@@ -117,9 +135,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    marginRight: 4,
-    borderTopRightRadius: 20,
-    borderBottomRightRadius: 20,
+    borderTopRightRadius: ROW_RADIUS,
+    borderBottomRightRadius: ROW_RADIUS,
   },
   actionText: {
     color: colors.onPrimary,

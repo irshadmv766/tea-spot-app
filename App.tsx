@@ -10,6 +10,7 @@ import {
 } from "react-native-safe-area-context";
 
 import { FeedbackProvider } from "./components/feedback/FeedbackProvider";
+import { ToastProvider } from "./components/feedback/ToastProvider";
 import { LoginScreen } from "./components/LoginScreen";
 import { MainApp } from "./components/MainApp";
 import { cancelLaunchSplash } from "./lib/splash/coldStart";
@@ -81,16 +82,18 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <FeedbackProvider snackbarBottomOffset={snackbarOffset}>
-          <StatusBar style="dark" />
-          {session?.user ? (
-            <MainApp
-              userId={session.user.id}
-              userEmail={session.user.email ?? ""}
-              onSignOut={() => setSession(null)}
-            />
-          ) : (
-            <LoginScreen />
-          )}
+          <ToastProvider>
+            <StatusBar style="dark" />
+            {session?.user ? (
+              <MainApp
+                userId={session.user.id}
+                userEmail={session.user.email ?? ""}
+                onSignOut={() => setSession(null)}
+              />
+            ) : (
+              <LoginScreen />
+            )}
+          </ToastProvider>
         </FeedbackProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

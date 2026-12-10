@@ -13,8 +13,6 @@ const NEGATIVE_BALANCE_BORDER = "#E9A08A";
 type Props = {
   salesTotal: number;
   expenseTotal: number;
-  salesEntryCount: number;
-  salesVsYesterdayPct: number | null;
   expenseEntryCount: number;
   topExpenseCategory: string | null;
   onPressExpense?: () => void;
@@ -23,8 +21,6 @@ type Props = {
 export function TotalsRow({
   salesTotal,
   expenseTotal,
-  salesEntryCount,
-  salesVsYesterdayPct,
   expenseEntryCount,
   topExpenseCategory,
   onPressExpense,
@@ -37,8 +33,6 @@ export function TotalsRow({
         variant="sales"
         watermark="chart"
         amountDelay={100}
-        context={salesContextLine(salesEntryCount, salesVsYesterdayPct)}
-        contextColor={colors.income}
       />
       <TotalCard
         label="Total expense"
@@ -56,13 +50,6 @@ export function TotalsRow({
       />
     </View>
   );
-}
-
-function salesContextLine(count: number, pct: number | null): string {
-  const entries = `${count} ${count === 1 ? "entry" : "entries"}`;
-  if (pct === null) return entries;
-  const sign = pct > 0 ? "+" : "";
-  return `${entries} · ${sign}${pct}% vs yesterday`;
 }
 
 function expenseContextLine(
@@ -91,8 +78,8 @@ function TotalCard({
   variant: "sales" | "expense";
   watermark: "chart" | "cart";
   amountDelay: number;
-  context: string;
-  contextColor: string;
+  context?: string;
+  contextColor?: string;
   onPress?: () => void;
 }) {
   const isSales = variant === "sales";
@@ -147,9 +134,16 @@ function TotalCard({
           style={[styles.amount, { color: amountColor }]}
         />
 
-        <Text style={[styles.context, { color: contextColor }]} numberOfLines={2}>
-          {context}
-        </Text>
+        {context ? (
+          <Text
+            style={[styles.context, { color: contextColor }]}
+            numberOfLines={2}
+          >
+            {context}
+          </Text>
+        ) : (
+          <View style={styles.contextSpacer} />
+        )}
       </LinearGradient>
     </PressableScale>
   );
@@ -218,5 +212,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     lineHeight: 16,
     maxWidth: "88%",
+  },
+  contextSpacer: {
+    marginTop: 8,
+    height: 16,
   },
 });

@@ -2,14 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { AppState, Modal, StyleSheet, View } from "react-native";
 
 import { AnimatedSplash } from "./AnimatedSplash";
+import { useToast } from "./feedback/ToastProvider";
 import { AppScreenBackdrop } from "./ui/AppScreenBackdrop";
+import { deleteExpense, deleteManualIncome } from "../lib/actions";
+import { invalidateEntryUsageCache } from "../lib/entry-usage";
+import { formatDashboardRupees } from "../lib/format";
 import { cancelLaunchSplash, takeLaunchSplash } from "../lib/splash/coldStart";
 import { SplashProvider } from "../lib/splash/SplashContext";
+import type { EntrySavedPayload } from "../lib/entry-save";
+import type { EntryKind } from "../lib/types";
 
 import { dateToShopYmd, getRangeForDayOffset } from "../lib/dates";
 import { useSafeLayout } from "../lib/safe-layout";
 import { supabase } from "../lib/supabase";
-import type { EntryKind } from "../lib/types";
 import {
   FloatingTabBar,
   type TabBarKey,
@@ -39,6 +44,7 @@ function tabBarActive(tab: Tab): TabBarKey | null {
 }
 
 export function MainApp({ userId, userEmail, onSignOut }: Props) {
+  const toast = useToast();
   const { bottom: bottomInset } = useSafeLayout();
   const [showAnimatedSplash] = useState(() => takeLaunchSplash());
   const [splashMounted, setSplashMounted] = useState(showAnimatedSplash);
@@ -73,6 +79,35 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
 
   function bumpRefresh() {
     setRefreshKey((k) => k + 1);
+  }
+
+  function showEntrySavedToast(payload: EntrySavedPayload) {
+    const tone = payload.kind === "expense" ? "expense" : "income";
+    if (payload.mode === "update") {
+      toast.show({ message: "✓ Entry updated", tone });
+      return;
+    }
+    if (payload.mode === "deleted") {
+      toast.show({
+        message: "Entry deleted",
+        tone,
+      });
+      return;
+    }
+    const label = payload.kind === "income" ? "Income" : "Expense";
+    toast.show({
+      message: `✓ ${label} of ${formatDashboardRupees(payload.amount)} saved`,
+      tone,
+      onUndo: async () => {
+        if (payload.kind === "expense") {
+          await deleteExpense(payload.entryId);
+        } else {
+          await deleteManualIncome(payload.entryId);
+        }
+        invalidateEntryUsageCache(payload.kind);
+        bumpRefresh();
+      },
+    });
   }
 
   async function signOut() {
@@ -175,9 +210,13 @@ export function MainApp({ userId, userEmail, onSignOut }: Props) {
             editId={entryModal.editId}
             dashboardDayOffset={dashboardDayOffset}
             defaultDateYmd={defaultEntryDateYmd}
-            onSaved={() => {
+            onSaved={(payload) => {
               closeEntryModal();
               bumpRefresh();
+              if (payload) {
+                invalidateEntryUsageCache(payload.kind);
+                showEntrySavedToast(payload);
+              }
             }}
             onClose={closeEntryModal}
           />

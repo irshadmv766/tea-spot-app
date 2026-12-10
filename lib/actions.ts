@@ -42,7 +42,7 @@ export async function createManualEntry(
     note: string | null;
     entryDate?: string;
   }
-) {
+): Promise<string> {
   const at = input.entryDate ?? new Date().toISOString();
   const base = {
     title: input.title.trim(),
@@ -57,19 +57,28 @@ export async function createManualEntry(
     if (!input.paymentMethodId) {
       throw new Error("Select how you paid for this expense.");
     }
-    const { error } = await supabase.from("expenses").insert({
-      ...base,
-      expense_date: at,
-    });
+    const { data, error } = await supabase
+      .from("expenses")
+      .insert({
+        ...base,
+        expense_date: at,
+      })
+      .select("id")
+      .single();
     if (error) throw error;
-    return;
+    return data.id;
   }
 
-  const { error } = await supabase.from("income_entries").insert({
-    ...base,
-    income_date: at,
-  });
+  const { data, error } = await supabase
+    .from("income_entries")
+    .insert({
+      ...base,
+      income_date: at,
+    })
+    .select("id")
+    .single();
   if (error) throw error;
+  return data.id;
 }
 
 export type ManualEntryRecord = {

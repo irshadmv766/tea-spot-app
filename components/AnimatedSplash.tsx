@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Dimensions, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -13,12 +13,14 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 
 import { useSplash } from "../lib/splash/SplashContext";
 import { useThemeColors } from "../lib/useThemeColors";
 
+const SPLASH_BG = "#FBF6EE";
 const LOGO_SIZE = 160;
 const HEADER_LOGO_SIZE = 40;
 const RING_RADIUS = 92;
@@ -31,6 +33,7 @@ const MAX_HOLD_MS = 3000;
 const EXIT_MS = 500;
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const STEAM_PATHS = [
   "M-6 0 q-4 -6 0 -11 q4 -5 0 -10",
@@ -41,6 +44,34 @@ const STEAM_PATHS = [
 type Props = {
   onUnmount: () => void;
 };
+
+function SteamPath({
+  d,
+  opacity,
+  translateY,
+}: {
+  d: string;
+  opacity: SharedValue<number>;
+  translateY: SharedValue<number>;
+}) {
+  const animatedProps = useAnimatedProps(() => ({
+    opacity: opacity.value * 0.6,
+    translateY: translateY.value,
+  }));
+
+  return (
+    <Svg width={16} height={26} viewBox="-8 -22 16 26">
+      <AnimatedPath
+        d={d}
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth={2}
+        strokeLinecap="round"
+        animatedProps={animatedProps}
+      />
+    </Svg>
+  );
+}
 
 export function AnimatedSplash({ onUnmount }: Props) {
   const theme = useThemeColors();
@@ -58,8 +89,11 @@ export function AnimatedSplash({ onUnmount }: Props) {
 
   const nativeHiddenRef = useRef(false);
   const exitingRef = useRef(false);
+  const startedRef = useRef(false);
   const startMsRef = useRef(0);
-  const holdReadyRef = useRef(false);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [overlayReady, setOverlayReady] = useState(false);
 
   const bgOpacity = useSharedValue(1);
   const logoScale = useSharedValue(1);
@@ -98,9 +132,21 @@ export function AnimatedSplash({ onUnmount }: Props) {
     onUnmount();
   };
 
+  const clearExitTimers = () => {
+    if (tickRef.current) {
+      clearInterval(tickRef.current);
+      tickRef.current = null;
+    }
+    if (maxTimerRef.current) {
+      clearTimeout(maxTimerRef.current);
+      maxTimerRef.current = null;
+    }
+  };
+
   const startExit = async () => {
     if (exitingRef.current) return;
     exitingRef.current = true;
+    clearExitTimers();
     onSplashExitStart();
 
     decorOpacity.value = withTiming(0, { duration: 150 });
@@ -149,7 +195,18 @@ export function AnimatedSplash({ onUnmount }: Props) {
     return true;
   };
 
+  const onOverlayLayout = useCallback(() => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        hideNativeOnce();
+        setOverlayReady(true);
+      });
+    });
+  }, []);
+
   useEffect(() => {
+    if (!overlayReady || startedRef.current) return;
+    startedRef.current = true;
     startMsRef.current = Date.now();
 
     if (reducedMotion) {
@@ -157,8 +214,8 @@ export function AnimatedSplash({ onUnmount }: Props) {
       titleTranslateY.value = withDelay(120, withTiming(0, { duration: 280 }));
       taglineOpacity.value = withDelay(220, withTiming(1, { duration: 280 }));
       taglineTranslateY.value = withDelay(220, withTiming(0, { duration: 280 }));
-      const t = setTimeout(() => void startExit(), 600);
-      return () => clearTimeout(t);
+      maxTimerRef.current = setTimeout(() => void startExit(), 600);
+      return () => clearExitTimers();
     }
 
     logoScale.value = withTiming(1, { duration: 450, easing: Easing.out(Easing.cubic) });
@@ -168,7 +225,11 @@ export function AnimatedSplash({ onUnmount }: Props) {
       withTiming(1, { duration: 700, easing: Easing.out(Easing.quad) })
     );
 
-    const steamAnim = (opacity: typeof steam0, y: typeof steamY0, delay: number) => {
+    const steamAnim = (
+      opacity: SharedValue<number>,
+      y: SharedValue<number>,
+      delay: number
+    ) => {
       opacity.value = withDelay(
         delay,
         withRepeat(
@@ -220,26 +281,23 @@ export function AnimatedSplash({ onUnmount }: Props) {
     const tick = setInterval(() => {
       if (tryStartExit()) clearInterval(tick);
     }, 80);
+    tickRef.current = tick;
 
-    const maxTimer = setTimeout(() => {
-      clearInterval(tick);
+    maxTimerRef.current = setTimeout(() => {
+      if (tickRef.current) clearInterval(tickRef.current);
       void startExit();
     }, MAX_HOLD_MS);
 
-    return () => {
-      clearInterval(tick);
-      clearTimeout(maxTimer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- animation bootstrapped once on mount
-  }, [reducedMotion]);
+    return () => clearExitTimers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- animation bootstrapped when overlay is ready
+  }, [overlayReady, reducedMotion]);
 
   useEffect(() => {
-    if (!initialDataReady) return;
-    holdReadyRef.current = true;
+    if (!overlayReady || !initialDataReady) return;
     if (exitingRef.current) return;
     tryStartExit();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hold/exit driven by timers + data flag
-  }, [initialDataReady]);
+  }, [initialDataReady, overlayReady]);
 
   const overlayStyle = useAnimatedStyle(() => ({
     opacity: bgOpacity.value,
@@ -269,20 +327,6 @@ export function AnimatedSplash({ onUnmount }: Props) {
     transform: [{ translateY: taglineTranslateY.value }],
   }));
 
-  const steamStyle0 = useAnimatedStyle(() => ({
-    opacity: steam0.value,
-    transform: [{ translateY: steamY0.value }],
-  }));
-  const steamStyle1 = useAnimatedStyle(() => ({
-    opacity: steam1.value,
-    transform: [{ translateY: steamY1.value }],
-  }));
-  const steamStyle2 = useAnimatedStyle(() => ({
-    opacity: steam2.value,
-    transform: [{ translateY: steamY2.value }],
-  }));
-  const steamStyles = [steamStyle0, steamStyle1, steamStyle2] as const;
-
   const sparkleStyle0 = useAnimatedStyle(() => ({
     opacity: sparkle0.value,
     transform: [{ scale: sparkle0.value * 1.2 }],
@@ -292,15 +336,21 @@ export function AnimatedSplash({ onUnmount }: Props) {
     transform: [{ scale: sparkle1.value * 1.2 }],
   }));
 
+  const steamShared = [
+    [steam0, steamY0],
+    [steam1, steamY1],
+    [steam2, steamY2],
+  ] as const;
+
   return (
     <Animated.View
       pointerEvents="auto"
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: theme.background },
+        { backgroundColor: SPLASH_BG },
         overlayStyle,
       ]}
-      onLayout={hideNativeOnce}
+      onLayout={onOverlayLayout}
     >
       <View
         style={[
@@ -357,18 +407,12 @@ export function AnimatedSplash({ onUnmount }: Props) {
               ]}
             >
               {STEAM_PATHS.map((d, i) => (
-                  <Animated.View key={d} style={steamStyles[i]}>
-                    <Svg width={16} height={26} viewBox="-8 -22 16 26">
-                      <Path
-                        d={d}
-                        fill="none"
-                        stroke="#FFFFFF"
-                        strokeWidth={2}
-                        strokeLinecap="round"
-                        opacity={0.6}
-                      />
-                    </Svg>
-                  </Animated.View>
+                <SteamPath
+                  key={d}
+                  d={d}
+                  opacity={steamShared[i][0]}
+                  translateY={steamShared[i][1]}
+                />
               ))}
             </Animated.View>
           ) : null}

@@ -87,7 +87,6 @@ export function TodayScreen({
   const [txVisibleCount, setTxVisibleCount] = useState(TX_PAGE_SIZE);
 
   const range = useMemo(() => getRangeForDayOffset(dayOffset), [dayOffset]);
-  const dateLabel = range.label === "Today" ? range.label : range.label;
   const showDay =
     range.label === "Today"
       ? new Intl.DateTimeFormat("en-IN", {
@@ -164,9 +163,7 @@ export function TodayScreen({
       ? "Spend today"
       : setupFocus
         ? "Spend"
-        : dayOffset === 0
-          ? "Net today"
-          : "Net";
+        : "Net";
 
   function entryDeleteCopy(item: DayTransactionRow) {
     const signed =
@@ -282,33 +279,30 @@ export function TodayScreen({
           />
         </View>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>{dateLabel}</Text>
-          <View style={styles.dateRow}>
-            <Pressable
-              onPress={() => setDayOffset((d) => d - 1)}
-              hitSlop={8}
-              style={styles.dateChevron}
-            >
-              <MaterialCommunityIcons
-                name="chevron-left"
-                size={18}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-            <Text style={styles.dateText}>{showDay}</Text>
-            <Pressable
-              onPress={() => setDayOffset((d) => Math.min(0, d + 1))}
-              hitSlop={8}
-              style={styles.dateChevron}
-              disabled={dayOffset >= 0}
-            >
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={18}
-                color={dayOffset >= 0 ? colors.border : colors.textSecondary}
-              />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={() => setDayOffset((d) => d - 1)}
+            hitSlop={8}
+            style={styles.dateChevron}
+          >
+            <MaterialCommunityIcons
+              name="chevron-left"
+              size={22}
+              color={colors.textSecondary}
+            />
+          </Pressable>
+          <Text style={styles.dateText}>{showDay}</Text>
+          <Pressable
+            onPress={() => setDayOffset((d) => Math.min(0, d + 1))}
+            hitSlop={8}
+            style={styles.dateChevron}
+            disabled={dayOffset >= 0}
+          >
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={22}
+              color={dayOffset >= 0 ? colors.border : colors.textSecondary}
+            />
+          </Pressable>
         </View>
         <Pressable style={styles.iconBtn} onPress={onOpenSettings} hitSlop={8}>
           <MaterialCommunityIcons name="cog-outline" size={22} color={colors.text} />
@@ -346,14 +340,33 @@ export function TodayScreen({
 
               <CashBankCards ledger={ledger} />
 
-              <ExpenseBreakdownSection breakdown={breakdown} />
+              <ExpenseBreakdownSection
+                breakdown={breakdown}
+                onPressMore={onOpenReports}
+              />
 
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>
-                  Transactions ({rows.length})
-                </Text>
-                <Pressable onPress={onOpenReports}>
+                <View style={styles.sectionTitleRow}>
+                  <MaterialCommunityIcons
+                    name="format-list-bulleted"
+                    size={22}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.sectionTitle}>
+                    Transactions ({rows.length})
+                  </Text>
+                </View>
+                <Pressable
+                  style={styles.seeAllBtn}
+                  onPress={onOpenReports}
+                  hitSlop={8}
+                >
                   <Text style={styles.seeAll}>See all</Text>
+                  <MaterialCommunityIcons
+                    name="chevron-right"
+                    size={18}
+                    color={colors.link}
+                  />
                 </Pressable>
               </View>
             </>
@@ -386,8 +399,9 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 8,
   },
   headerBrand: {
     width: 40,
@@ -403,26 +417,26 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.borderLight,
   },
-  headerCenter: { flex: 1, alignItems: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
-  dateRow: {
+  headerCenter: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
-    marginTop: 2,
   },
-  dateChevron: { padding: 4 },
+  dateChevron: { padding: 2 },
   dateText: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    minWidth: 56,
+    fontSize: 17,
+    fontWeight: "700",
+    color: colors.text,
+    minWidth: 64,
     textAlign: "center",
   },
   scroll: { paddingHorizontal: 20 },
@@ -433,11 +447,24 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
+    marginTop: 4,
+  },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 1,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
     color: colors.text,
+    flexShrink: 1,
+  },
+  seeAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
   },
   seeAll: {
     fontSize: 14,

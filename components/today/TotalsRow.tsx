@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 
 import { formatMoney } from "../../lib/format";
-import { colors, radius } from "../../lib/theme";
+import { colors, dashboard, radius } from "../../lib/theme";
 
 type Props = {
   salesTotal: number;
@@ -17,12 +17,14 @@ export function TotalsRow({ salesTotal, expenseTotal }: Props) {
         amount={salesTotal}
         variant="sales"
         icon="arrow-top-right"
+        watermark="chart-bar"
       />
       <TotalCard
         label="Total expense"
         amount={expenseTotal}
         variant="expense"
         icon="arrow-bottom-left"
+        watermark="cart-outline"
       />
     </View>
   );
@@ -33,23 +35,32 @@ function TotalCard({
   amount,
   variant,
   icon,
+  watermark,
 }: {
   label: string;
   amount: number;
   variant: "sales" | "expense";
   icon: "arrow-top-right" | "arrow-bottom-left";
+  watermark: "chart-bar" | "cart-outline";
 }) {
   const isSales = variant === "sales";
-  const tint = isSales ? colors.incomeMuted : colors.expenseTint;
-  const accent = isSales ? colors.income : colors.expense;
+  const bg = isSales ? dashboard.salesCardBg : dashboard.expenseCardBg;
+  const accent = isSales ? dashboard.salesAccent : dashboard.expenseAccent;
+  const iconTint = isSales ? colors.incomeMuted : colors.expenseMuted;
 
   return (
-    <View style={styles.card}>
-      <View style={[styles.iconWrap, { backgroundColor: tint }]}>
-        <MaterialCommunityIcons name={icon} size={16} color={accent} />
+    <View style={[styles.card, { backgroundColor: bg }]}>
+      <MaterialCommunityIcons
+        name={watermark}
+        size={72}
+        color={`${accent}22`}
+        style={styles.watermark}
+      />
+      <View style={[styles.iconWrap, { backgroundColor: iconTint }]}>
+        <MaterialCommunityIcons name={icon} size={15} color={accent} />
       </View>
       <Text style={styles.label}>{label}</Text>
-      <Text style={[styles.amount, { color: accent }]}>{formatMoney(amount)}</Text>
+      <Text style={styles.amount}>{formatMoney(amount)}</Text>
     </View>
   );
 }
@@ -58,24 +69,30 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   card: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 14,
     borderWidth: 1,
     borderColor: colors.borderLight,
+    overflow: "hidden",
+    minHeight: 108,
+  },
+  watermark: {
+    position: "absolute",
+    right: -8,
+    bottom: -12,
   },
   iconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   label: {
     fontSize: 13,
@@ -84,8 +101,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   amount: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "800",
-    letterSpacing: -0.2,
+    color: colors.text,
+    letterSpacing: -0.3,
   },
 });

@@ -35,29 +35,47 @@ export const radius = {
   pill: 24,
 };
 
-/** Home net summary card — gradient, border, and text by sign */
+/** Home net hero card — full-width gradient by sign (mock: green / red) */
 export const netHero = {
   negative: {
-    gradient: ["#ffffff", "#fff0f0"] as const,
-    border: "#fad7d7",
-    amount: "#8b2332",
-    badgeBorder: "#e8b4b8",
-    badgeText: "#8b2332",
+    gradient: ["#d95656", "#b8323f"] as const,
+    badgeBg: "rgba(255,255,255,0.18)",
+    badgeText: "#ffffff",
+    amount: "#ffffff",
+    label: "rgba(255,255,255,0.92)",
   },
   positive: {
-    gradient: ["#ffffff", "#eef5ea"] as const,
-    border: "#d4e5cc",
-    amount: "#1b5e43",
-    badgeBorder: "#c5d9bc",
-    badgeText: "#1b5e43",
+    gradient: ["#5cb882", "#2f8f5b"] as const,
+    badgeBg: "rgba(0,0,0,0.14)",
+    badgeText: "#ffffff",
+    amount: "#ffffff",
+    label: "rgba(255,255,255,0.92)",
   },
   balanced: {
-    gradient: ["#ffffff", "#f3f4f6"] as const,
-    border: "#e8eaed",
-    amount: "#1a1a1a",
-    badgeBorder: "#e5e7eb",
-    badgeText: "#6b7280",
+    gradient: ["#8b939e", "#6b7280"] as const,
+    badgeBg: "rgba(255,255,255,0.2)",
+    badgeText: "#ffffff",
+    amount: "#ffffff",
+    label: "rgba(255,255,255,0.92)",
   },
+  setup: {
+    gradient: ["#5cb882", "#2f8f5b"] as const,
+    badgeBg: "rgba(0,0,0,0.14)",
+    badgeText: "#ffffff",
+    amount: "#ffffff",
+    label: "rgba(255,255,255,0.92)",
+  },
+} as const;
+
+export const dashboard = {
+  salesCardBg: "#e8f5e9",
+  expenseCardBg: "#fce8ec",
+  salesAccent: "#2e7d57",
+  expenseAccent: "#b8323f",
+  cashCardBg: "#fdf0e4",
+  bankCardBg: "#e8f0fd",
+  cashAccent: "#e8a04c",
+  bankAccent: "#5b8def",
 } as const;
 
 export const shared = StyleSheet.create({

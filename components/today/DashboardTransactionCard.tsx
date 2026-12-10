@@ -1,4 +1,6 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { ComponentProps } from "react";
 
 import { formatMoney } from "../../lib/format";
 import { ledgerBucketFromLabels } from "../../lib/payment-bucket";
@@ -9,6 +11,52 @@ type Props = {
   item: DayTransactionRow;
   onLongPress: () => void;
 };
+
+function transactionVisual(item: DayTransactionRow): {
+  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  tint: string;
+  bg: string;
+} {
+  const isExpense = item.kind === "expense";
+  const saleLikeIncome =
+    item.kind === "income" &&
+    ledgerBucketFromLabels(item.categoryName, item.paymentName) !== null;
+  const isSale = item.kind === "sale" || saleLikeIncome;
+
+  if (isExpense) {
+    return {
+      icon: "shopping-outline",
+      tint: colors.expense,
+      bg: colors.expenseMuted,
+    };
+  }
+
+  const bucket = ledgerBucketFromLabels(
+    item.categoryName,
+    item.paymentName
+  );
+  if (bucket === "cash") {
+    return {
+      icon: "cash",
+      tint: colors.income,
+      bg: colors.incomeMuted,
+    };
+  }
+
+  if (isSale) {
+    return {
+      icon: "cart-outline",
+      tint: colors.income,
+      bg: colors.incomeMuted,
+    };
+  }
+
+  return {
+    icon: "cash-plus",
+    tint: categoryColors[1],
+    bg: `${categoryColors[1]}22`,
+  };
+}
 
 export function DashboardTransactionCard({ item, onLongPress }: Props) {
   const isExpense = item.kind === "expense";
@@ -24,16 +72,15 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
 
   const kindColor =
     item.kind === "sale" || saleLikeIncome
-      ? categoryColors[1]
+      ? colors.income
       : item.kind === "expense"
         ? colors.expense
         : colors.income;
 
   const paymentLabel = item.paymentName ?? null;
-  const paymentColor =
-    paymentLabel && paymentLabel.toLowerCase().includes("cash")
-      ? categoryColors[0]
-      : categoryColors[1];
+  const paymentColor = categoryColors[0];
+
+  const visual = transactionVisual(item);
 
   return (
     <Pressable
@@ -42,6 +89,13 @@ export function DashboardTransactionCard({ item, onLongPress }: Props) {
       delayLongPress={400}
       android_ripple={{ color: `${colors.border}44` }}
     >
+      <View style={[styles.iconCircle, { backgroundColor: visual.bg }]}>
+        <MaterialCommunityIcons
+          name={visual.icon}
+          size={22}
+          color={visual.tint}
+        />
+      </View>
       <View style={styles.body}>
         <Text style={styles.title}>{item.title}</Text>
         <View style={styles.tagRow}>
@@ -77,12 +131,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.card,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: colors.borderLight,
     gap: 12,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
   },
   body: { flex: 1 },
   title: {

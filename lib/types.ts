@@ -41,6 +41,8 @@ export type ShopSettings = {
   timezone: string;
   initial_investment: number;
   shop_phase: ShopPhase;
+  opening_balance_anchor_date: string | null;
+  opening_balance_initialized: boolean;
 };
 
 export type UserProfile = {
@@ -72,14 +74,17 @@ export type SalesByPayment = {
 };
 
 export type CashBankLedger = {
-  /** Net cash for the selected day (cash in − cash out). */
+  /** Cash in hand: opening + day cash in − day cash out. */
   cashBalance: number;
-  /** Net bank/UPI for the selected day. */
+  /** Bank: opening + day bank in − day bank out. */
   bankBalance: number;
+  cashOpening: number;
+  bankOpening: number;
   dayCashIn: number;
   dayCashOut: number;
   dayBankIn: number;
   dayBankOut: number;
+  openingInitialized: boolean;
 };
 
 export type ExpenseCategoryRow = { name: string; total: number };

@@ -11,6 +11,7 @@ import { SlideIn } from "../animations/SlideIn";
 const NEGATIVE_BALANCE_BORDER = "#E9A08A";
 
 type Props = {
+  dayLabel: string;
   salesTotal: number;
   expenseTotal: number;
   expenseEntryCount: number;
@@ -19,6 +20,7 @@ type Props = {
 };
 
 export function TotalsRow({
+  dayLabel,
   salesTotal,
   expenseTotal,
   expenseEntryCount,
@@ -28,14 +30,14 @@ export function TotalsRow({
   return (
     <View style={styles.row}>
       <TotalCard
-        label="Total sales"
+        label={`${dayLabel} sales`}
         amount={salesTotal}
         variant="sales"
         watermark="chart"
         amountDelay={100}
       />
       <TotalCard
-        label="Total expense"
+        label={`${dayLabel} expenses`}
         amount={expenseTotal}
         variant="expense"
         watermark="cart"

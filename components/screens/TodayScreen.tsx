@@ -15,6 +15,7 @@ import Animated from "react-native-reanimated";
 import {
   formatDashboardDayLabel,
   getRangeForDayOffset,
+  ymdForDayOffset,
 } from "../../lib/dates";
 import { salesTotalFromLedger } from "../../lib/dashboard-entries";
 import { formatMoney } from "../../lib/format";
@@ -27,7 +28,7 @@ import {
   getManualIncomeEntry,
 } from "../../lib/actions";
 import {
-  getCashBankLedger,
+  getCashBankLedgerForDay,
   getDayTransactions,
   getExpenseByCategory,
   getPeriodTotals,
@@ -104,6 +105,9 @@ export function TodayScreen({
     dayCashOut: 0,
     dayBankIn: 0,
     dayBankOut: 0,
+    cashOpening: 0,
+    bankOpening: 0,
+    openingInitialized: false,
   });
   const [net, setNet] = useState(0);
   const [expenseOut, setExpenseOut] = useState(0);
@@ -140,14 +144,14 @@ export function TodayScreen({
 
   const load = useCallback(async () => {
     const r = getRangeForDayOffset(dayOffset);
-    const [list, totals, categories, settings, cashBankLedger] =
-      await Promise.all([
-        getDayTransactions(r),
-        getPeriodTotals(r),
-        getExpenseByCategory(r),
-        getShopSettings(),
-        getCashBankLedger(r),
-      ]);
+    const ymd = ymdForDayOffset(dayOffset);
+    const settings = await getShopSettings();
+    const [list, totals, categories, cashBankLedger] = await Promise.all([
+      getDayTransactions(r),
+      getPeriodTotals(r),
+      getExpenseByCategory(r),
+      getCashBankLedgerForDay(ymd, settings),
+    ]);
     setRows(list);
     setBreakdown(categories);
     setLedger(cashBankLedger);
@@ -382,6 +386,7 @@ export function TodayScreen({
 
       <StaggerIn index={1} animate={playEntrance}>
         <TotalsRow
+          dayLabel={showDay}
           salesTotal={salesTotal}
           expenseTotal={expenseOut}
           expenseEntryCount={expenseEntryCount}

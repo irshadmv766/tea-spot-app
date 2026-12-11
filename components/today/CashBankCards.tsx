@@ -19,11 +19,13 @@ type Props = {
 
 export function CashBankCards({ ledger }: Props) {
   return (
-    <View style={styles.row}>
+    <View>
+      <View style={styles.row}>
       <LedgerCard
         title="Cash in hand"
         watermark="cash-multiple"
         balance={ledger.cashBalance}
+        opening={ledger.openingInitialized ? ledger.cashOpening : null}
         inAmount={ledger.dayCashIn}
         outAmount={ledger.dayCashOut}
         gradient={dashboard.cashGradient}
@@ -37,6 +39,7 @@ export function CashBankCards({ ledger }: Props) {
         title="In bank"
         watermark="bank"
         balance={ledger.bankBalance}
+        opening={ledger.openingInitialized ? ledger.bankOpening : null}
         inAmount={ledger.dayBankIn}
         outAmount={ledger.dayBankOut}
         gradient={dashboard.bankGradient}
@@ -46,6 +49,13 @@ export function CashBankCards({ ledger }: Props) {
         balanceDelay={200}
         pulseIcon
       />
+      </View>
+      {!ledger.openingInitialized ? (
+        <Text style={styles.obHint}>
+          Opening cash is set on the shop website. Until then, these cards
+          show today's in and out only.
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -54,6 +64,7 @@ function LedgerCard({
   title,
   watermark,
   balance,
+  opening,
   inAmount,
   outAmount,
   gradient,
@@ -67,6 +78,7 @@ function LedgerCard({
   title: string;
   watermark: "cash-multiple" | "bank";
   balance: number;
+  opening: number | null;
   inAmount: number;
   outAmount: number;
   gradient: readonly [string, string];
@@ -130,6 +142,14 @@ function LedgerCard({
 
         <FadeInRows delayMs={550}>
           <Text style={styles.flowLine} numberOfLines={2}>
+            {opening != null ? (
+              <>
+                <Text style={styles.flowOpen}>
+                  OB {formatDashboardRupees(opening)}
+                </Text>
+                <Text style={styles.flowDot}> · </Text>
+              </>
+            ) : null}
             <Text style={styles.flowUp}>↑ {formatDashboardRupees(inAmount)}</Text>
             <Text style={styles.flowDot}> · </Text>
             <Text style={styles.flowDown}>↓ {formatDashboardRupees(outAmount)}</Text>
@@ -200,6 +220,16 @@ const styles = StyleSheet.create({
     marginTop: 8,
     lineHeight: 16,
     maxWidth: "88%",
+  },
+  obHint: {
+    marginTop: -8,
+    marginBottom: 16,
+    fontSize: 11,
+    lineHeight: 15,
+    color: colors.textSecondary,
+  },
+  flowOpen: {
+    color: colors.textSecondary,
   },
   flowUp: {
     color: colors.income,

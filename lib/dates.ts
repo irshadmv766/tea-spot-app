@@ -106,8 +106,10 @@ export function formatDayShortFromYmd(ymd: string): string {
   }).format(date);
 }
 
-/** Header date label for the Today dashboard (always includes year). */
+/** Header date label: Today, Yesterday, or calendar date (with year). */
 export function formatDashboardDayLabel(dayOffset: number): string {
+  if (dayOffset === 0) return "Today";
+  if (dayOffset === -1) return "Yesterday";
   const ymd = addDaysYmd(shopYmd(), dayOffset);
   const date = ymdToDate(ymd);
   return new Intl.DateTimeFormat("en-IN", {
@@ -133,4 +135,8 @@ export function getRangeForDayOffset(offset: number): DateRange {
 
 export function shopTodayYmd(): string {
   return shopYmd();
+}
+
+export function ymdForDayOffset(offset: number): string {
+  return addDaysYmd(shopYmd(), offset);
 }

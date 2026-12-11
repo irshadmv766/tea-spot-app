@@ -1,4 +1,8 @@
-import type { DateRange } from "./dates";
+import {
+  addDaysYmd,
+  getRangeForYmdSpan,
+  type DateRange,
+} from "./dates";
 import { ledgerBucketForRow, ledgerBucketFromLabels } from "./payment-bucket";
 import { supabase } from "./supabase";
 import type { CategoryRow } from "./types";
@@ -208,10 +212,83 @@ export async function getCashBankLedger(
   return {
     cashBalance: dayCashIn - dayCashOut,
     bankBalance: dayBankIn - dayBankOut,
+    cashOpening: 0,
+    bankOpening: 0,
     dayCashIn,
     dayCashOut,
     dayBankIn,
     dayBankOut,
+    openingInitialized: false,
+  };
+}
+
+async function getOpeningForYmd(
+  ymd: string,
+  settings: ShopSettings | null
+): Promise<{ cashOpening: number; bankOpening: number; initialized: boolean }> {
+  const initialized = Boolean(settings?.opening_balance_initialized);
+  if (!initialized) {
+    return { cashOpening: 0, bankOpening: 0, initialized: false };
+  }
+
+  const anchor = settings?.opening_balance_anchor_date;
+  if (!anchor || ymd < anchor) {
+    return { cashOpening: 0, bankOpening: 0, initialized: true };
+  }
+
+  const { data: latest, error } = await supabase
+    .from("daily_opening_balances")
+    .select("balance_date, cash_opening, bank_opening")
+    .lte("balance_date", ymd)
+    .gte("balance_date", anchor)
+    .order("balance_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!latest) {
+    return { cashOpening: 0, bankOpening: 0, initialized: true };
+  }
+
+  const cashOpening = Number(latest.cash_opening ?? 0);
+  const bankOpening = Number(latest.bank_opening ?? 0);
+
+  if (latest.balance_date === ymd) {
+    return { cashOpening, bankOpening, initialized: true };
+  }
+
+  const prevDay = addDaysYmd(ymd, -1);
+  const span = getRangeForYmdSpan(latest.balance_date, prevDay);
+  const movements = await getCashBankLedger(span);
+
+  return {
+    cashOpening: cashOpening + movements.cashBalance,
+    bankOpening: bankOpening + movements.bankBalance,
+    initialized: true,
+  };
+}
+
+/** Day in/out plus opening (read-only; does not create OB rows). */
+export async function getCashBankLedgerForDay(
+  ymd: string,
+  settings?: ShopSettings | null
+): Promise<CashBankLedger> {
+  const shop = settings === undefined ? await getShopSettings() : settings;
+  const dayRange = getRangeForYmdSpan(ymd, ymd);
+  const [movements, opening] = await Promise.all([
+    getCashBankLedger(dayRange),
+    getOpeningForYmd(ymd, shop),
+  ]);
+
+  return {
+    ...movements,
+    cashOpening: opening.cashOpening,
+    bankOpening: opening.bankOpening,
+    cashBalance:
+      opening.cashOpening + movements.dayCashIn - movements.dayCashOut,
+    bankBalance:
+      opening.bankOpening + movements.dayBankIn - movements.dayBankOut,
+    openingInitialized: opening.initialized,
   };
 }
 
@@ -462,13 +539,18 @@ export async function getShopSettings(): Promise<ShopSettings | null> {
   const { data, error } = await supabase
     .from("shop_settings")
     .select(
-      "id, shop_name, phone, address, currency, timezone, initial_investment, shop_phase"
+      "id, shop_name, phone, address, currency, timezone, initial_investment, shop_phase, opening_balance_anchor_date, opening_balance_initialized"
     )
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  return data as ShopSettings | null;
+  if (!data) return null;
+  return {
+    ...data,
+    opening_balance_anchor_date: data.opening_balance_anchor_date ?? null,
+    opening_balance_initialized: Boolean(data.opening_balance_initialized),
+  } as ShopSettings;
 }
 
 export async function getUserProfile(
